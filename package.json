@@ -6,6 +6,9 @@
     "autolinking": {
       "ios": {
         "buildFromSource": ["expo-modules-core", "expo-media-library"]
+      },
+      "android": {
+        "buildFromSource": ["expo-application", "expo-crypto", "expo-haptics"]
       }
     }
   },
@@ -77,9 +80,10 @@
     "expo": "^58.0.5",
     "expo-application": "58.0.4",
     "expo-blur": "~58.0.3",
+    "expo-build-properties": "~58.0.12",
     "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.10",
-    "expo-crypto": "~58.0.8",
+    "expo-crypto": "58.0.7",
     "expo-font": "~58.0.7",
     "expo-haptics": "~58.0.5",
     "expo-image-picker": "~58.0.10",

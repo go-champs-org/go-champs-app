@@ -99,7 +99,15 @@
           ]
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# Copied from expo-modules-core 58.0.16 android/proguard-rules.pro; drop once the app uses expo-modules-core >= 58.0.16.\n# Expo Modules v2: ExpoModulesV2Host loads the generated list and the modules by reflection.\n-keep class expo.modules.ExpoModulesV2ModuleList { public <init>(); }\n-keep class * extends io.github.expo.modules.v2.Module {\n  <init>();\n  static ** INSTANCE;\n}\n# The v2 C++ runtime reaches these through JNI, and the artifacts ship no consumer rules.\n-keep class io.github.expo.kolibri.** { *; }\n-keep class io.github.expo.modules.v2.** { *; }\n# JNI calls exported members and generated trampolines by name.\n# A record registers its codec from the static `recordCodec$ExpoModulesV2` field initializer.\n-keepclassmembers class * {\n  @io.github.expo.modules.v2.JS *;\n  @io.github.expo.modules.v2.Constant *;\n  @io.github.expo.modules.v2.Event *;\n  *** *$ExpoModulesV2(...);\n  static ** *$ExpoModulesV2;\n}\n-keep class **$ExpoModulesV2 { <init>(); }\n# Kotlin puts property annotations on a synthetic method, so the getters need a rule of their own.\n-keepclassmembers class * extends io.github.expo.modules.v2.Module { public *; }\n-keepclassmembers class * extends io.github.expo.modules.v2.SharedObject { public *; }\n# EnumConverter reads an enum's only property field by reflection, and v2 enums have no marker type.\n# Scope it to enums in the package (and subpackages) of a v2 module or shared object.\n-if class **.* extends io.github.expo.modules.v2.Module\n-keepclassmembers,allowobfuscation enum <1>.** { !static <fields>; }\n-if class **.* extends io.github.expo.modules.v2.SharedObject\n-keepclassmembers,allowobfuscation enum <1>.** { !static <fields>; }"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

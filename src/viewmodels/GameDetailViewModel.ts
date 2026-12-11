@@ -3,6 +3,7 @@ import { AppError } from '../core/errors/AppError';
 import { container } from '../di/container';
 import { BASKETBALL_5X5, pollsLiveBoxScore, rankRows, withLiveStats } from '../domain/usecases/shared/boxScore';
 import { isLiveGame, livePeriodLabel, LiveScore, showsScore } from '../domain/usecases/shared/liveScore';
+import { readPlaneClockLabel } from '../domain/usecases/shared/readPlane';
 import { GameBoxScore, GameOverview } from '../models/GameDetail';
 import { useLiveGame } from './LiveScoreViewModel';
 import { useLoadRequest } from './useLoadRequest';
@@ -83,10 +84,11 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
     : null;
   // Only basketball 5x5 has periods the header can name. The Read Plane's
   // clock also stands on its own, which a 3x3 game with one period needs.
-  const namedPeriod = isLive && overview?.sportSlug === BASKETBALL_5X5
+  const scoreboardPeriod = overview?.sportSlug === BASKETBALL_5X5
     ? livePeriodLabel(live?.period ?? null, live?.timeLeft ?? null)
     : null;
-  const periodLabel = namedPeriod ?? (isLive && recordingPlatform === 'play' ? live?.timeLeft ?? null : null);
+  const readPlanePeriod = live ? readPlaneClockLabel(live, overview?.sportSlug) : null;
+  const periodLabel = isLive ? (recordingPlatform === 'play' ? readPlanePeriod : scoreboardPeriod) : null;
 
   return { loading, error, game, boxScore, isLive, score, periodLabel, retry, refreshing, refreshError, refresh };
 };

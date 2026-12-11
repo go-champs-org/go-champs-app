@@ -1,6 +1,7 @@
 import { API_CONFIG } from '../../../core/config/apiConfig';
 import { ReadPlaneClock, ReadPlaneGameResponse, ReadPlaneSide, RecordingPlatform } from '../../../models/ReadPlaneGame';
-import { LivePeriod, LiveScore, LiveScoreUpdate } from './liveScore';
+import { BASKETBALL_5X5 } from './boxScore';
+import { LivePeriod, livePeriodLabel, LiveScore, LiveScoreUpdate } from './liveScore';
 import { readPlaneBoxScore } from './readPlaneBoxScore';
 
 // A game the Play client records is read from the Read Plane, not from the
@@ -77,3 +78,12 @@ export const toReadPlaneLiveUpdate = (response: ReadPlaneGameResponse, sportSlug
   timeLeft: response.clock ? formatRemainingMs(response.clock.remaining_ms) : null,
   boxScore: readPlaneBoxScore(response, sportSlug),
 });
+
+// The Read Plane's clock as a line beside the live badge: "3º quarto · 04:10"
+// for basketball 5x5, whose periods the app names, and the time alone for any
+// other sport — a 3x3 game has one period. Null without a clock.
+export const readPlaneClockLabel = (
+  update: Pick<LiveScoreUpdate, 'period' | 'timeLeft'>,
+  sportSlug: string | undefined
+): string | null =>
+  (sportSlug === BASKETBALL_5X5 ? livePeriodLabel(update.period, update.timeLeft) : null) ?? update.timeLeft;

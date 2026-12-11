@@ -4,6 +4,7 @@ import {
   READ_PLANE_POLLING_INTERVAL_MS,
   readPlaneBaseUrlFor,
   readPlaneBasketballPeriod,
+  readPlaneClockLabel,
   readPlaneGameEnded,
   readPlaneGameUrl,
   readPlaneScore,
@@ -92,5 +93,16 @@ describe('readPlane', () => {
   it('shows no period and no time without a clock', () => {
     const update = toReadPlaneLiveUpdate(readPlaneGame({ clock: null, game_status: 'finished' }), 'basketball_3x3');
     expect(update).toMatchObject({ ended: true, period: null, timeLeft: null });
+  });
+
+  it.each([
+    [{ period: { type: 'quarter' as const, number: 3 }, timeLeft: '04:10' }, 'basketball_5x5', '3º quarto · 04:10'],
+    [{ period: { type: 'overtime' as const, number: 1 }, timeLeft: '01:02' }, 'basketball_5x5', '1ª prorrogação · 01:02'],
+    [{ period: null, timeLeft: '04:10' }, 'basketball_5x5', '04:10'],
+    [{ period: { type: 'quarter' as const, number: 1 }, timeLeft: '05:12' }, 'basketball_3x3', '05:12'],
+    [{ period: null, timeLeft: null }, 'basketball_5x5', null],
+    [{ period: null, timeLeft: null }, undefined, null],
+  ])('reads the clock %o of a %s game beside the badge as %s', (update, sportSlug, expected) => {
+    expect(readPlaneClockLabel(update, sportSlug)).toBe(expected);
   });
 });

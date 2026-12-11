@@ -64,6 +64,7 @@ const TournamentScreen: React.FC<Props> = ({ route }) => {
           onPressTeam={openTeam}
           apiBaseUrl={apiBaseUrl}
           recordingPlatform={tournament.recordingPlatform}
+          sportSlug={tournament.sportSlug}
         />
       );
     }

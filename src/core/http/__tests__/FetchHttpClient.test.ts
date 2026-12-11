@@ -50,4 +50,14 @@ describe('FetchHttpClient', () => {
       body: JSON.stringify({ password: 'x' }),
     });
   });
+
+  it('returns null data for 304 Not Modified, with the headers by lower-case name', async () => {
+    const json = jest.fn().mockRejectedValue(new SyntaxError('Unexpected end of JSON input'));
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 304, json, headers: new Headers({ ETag: '"1-1234"' }) });
+
+    await expect(
+      new FetchHttpClient().request({ endpoint: 'https://example.com/v1/games/g', headers: { 'If-None-Match': '"1-1234"' } })
+    ).resolves.toEqual({ ok: false, status: 304, data: null, headers: { etag: '"1-1234"' } });
+    expect(json).not.toHaveBeenCalled();
+  });
 });

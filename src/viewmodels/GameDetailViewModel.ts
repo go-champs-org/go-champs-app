@@ -51,7 +51,11 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   const game = overview?.game ?? null;
   // One poll feeds the score, the period and the box score, like the public
   // site's live game store.
-  const live = useLiveGame(gameId, isLiveGame(game?.live_state), apiBaseUrl);
+  const recordingPlatform = overview?.recordingPlatform ?? 'scoreboard';
+  const live = useLiveGame(gameId, isLiveGame(game?.live_state), apiBaseUrl, {
+    recordingPlatform,
+    sportSlug: overview?.sportSlug,
+  });
 
   const boxScore = useMemo((): GameBoxScore | null => {
     const saved = overview?.boxScore;
@@ -59,6 +63,9 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
     const liveBoxScore = pollsLiveBoxScore(overview.game.live_state, overview.liveSiteUpdate) ? live?.boxScore : null;
     return {
       ...saved,
+      // The Read Plane names its own columns (5x5 folds the three foul types
+      // into one); the scoreboard fills the saved ones.
+      columns: liveBoxScore?.columns ?? saved.columns,
       home: liveBoxScore
         ? withLiveStats(saved.home, liveBoxScore.home, saved.ranking)
         : { ...saved.home, rows: rankRows(saved.home.rows, saved.ranking) },
@@ -74,10 +81,12 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   const score: LiveScore | null = game && showsScore(game)
     ? live?.score ?? { homeScore: game.home_score, awayScore: game.away_score }
     : null;
-  // Only basketball 5x5 has periods the header can name.
-  const periodLabel = isLive && overview?.sportSlug === BASKETBALL_5X5
+  // Only basketball 5x5 has periods the header can name. The Read Plane's
+  // clock also stands on its own, which a 3x3 game with one period needs.
+  const namedPeriod = isLive && overview?.sportSlug === BASKETBALL_5X5
     ? livePeriodLabel(live?.period ?? null, live?.timeLeft ?? null)
     : null;
+  const periodLabel = namedPeriod ?? (isLive && recordingPlatform === 'play' ? live?.timeLeft ?? null : null);
 
   return { loading, error, game, boxScore, isLive, score, periodLabel, retry, refreshing, refreshError, refresh };
 };

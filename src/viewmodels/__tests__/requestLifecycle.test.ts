@@ -7,6 +7,8 @@ import { useMyGamesViewModel } from '../MyGamesViewModel';
 import { useAthleteHomeViewModel } from '../AthleteHomeViewModel';
 import { useProfileViewModel } from '../ProfileViewModel';
 
+// The live feed reads whether its screen is in front; outside a navigator it is.
+jest.mock('@react-navigation/native', () => ({ NavigationContext: jest.requireActual('react').createContext(undefined) }));
 jest.mock('../../di/container', () => ({ container: {
   getGameOverview: { execute: jest.fn() },
   getAthleteGames: { execute: jest.fn() },

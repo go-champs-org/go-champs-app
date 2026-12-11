@@ -1,17 +1,23 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppError } from '../../core/errors/AppError';
 import { container } from '../../di/container';
+import { readPlaneGame, readPlanePlayer } from '../../test/fixtures/readPlaneFixtures';
 import { useGameDetailViewModel } from '../GameDetailViewModel';
+import { resetReadPlaneFeeds } from '../readPlaneFeed';
 
+// The live feed reads whether its screen is in front; outside a navigator it is.
+jest.mock('@react-navigation/native', () => ({ NavigationContext: jest.requireActual('react').createContext(undefined) }));
 jest.mock('../../di/container', () => ({
   container: {
     getGameOverview: { execute: jest.fn() },
     getLiveScore: { execute: jest.fn() },
+    getReadPlaneGame: { execute: jest.fn() },
   },
 }));
 
 const getOverview = container.getGameOverview.execute as jest.Mock;
 const getLive = container.getLiveScore.execute as jest.Mock;
+const getReadPlane = container.getReadPlaneGame.execute as jest.Mock;
 
 const game = (overrides: Record<string, unknown> = {}) => ({
   id: 'game-1',
@@ -70,6 +76,7 @@ const liveUpdate = (ended = false) => ({
 
 describe('useGameDetailViewModel', () => {
   beforeEach(() => jest.clearAllMocks());
+  afterEach(() => resetReadPlaneFeeds());
 
   it('loads a finished game with its saved, ranked box score and no live feed', async () => {
     getOverview.mockResolvedValue(overview());
@@ -192,5 +199,73 @@ describe('useGameDetailViewModel', () => {
     expect(result.current.game?.home_score).toBe(10);
     expect(result.current.error).toBeNull();
     expect(result.current.refreshError).toBe('Não foi possível atualizar. Puxe a tela para tentar novamente.');
+  });
+
+  describe('a Play tournament', () => {
+    const playOverview = (sportSlug = 'basketball_5x5', liveSiteUpdate: string | null = 'full-live-update') =>
+      overview({ is_finished: false, live_state: 'in_progress' }, { sportSlug, liveSiteUpdate, recordingPlatform: 'play' });
+    const projection = (overrides = {}) =>
+      readPlaneGame({
+        scoreboard: { teams: [{ team_id: 'a', side: 'home', score: '21' }, { team_id: 'b', side: 'away', score: '19' }] },
+        clock: { period: 3, remaining_ms: 249100, running: false },
+        box_score: {
+          player_columns: ['points'],
+          players: [
+            readPlanePlayer({ remote_player_id: 'a1', team_id: 'a', name: 'a1', cells: [{ key: 'points', value: '15' }] }),
+            readPlanePlayer({ remote_player_id: null, team_id: 'a', name: 'Mesa', cells: [{ key: 'points', value: '6' }] }),
+            readPlanePlayer({ remote_player_id: 'b1', team_id: 'b', name: 'b1', cells: [{ key: 'points', value: '19' }] }),
+          ],
+        },
+        ...overrides,
+      });
+
+    it('reads the score, the clock and the box score off the Read Plane', async () => {
+      getOverview.mockResolvedValue(playOverview());
+      getReadPlane.mockResolvedValue({ status: 'updated', game: projection(), etag: '"1-1"' });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.score).toEqual({ homeScore: 21, awayScore: 19 }));
+      expect(getLive).not.toHaveBeenCalled();
+      expect(result.current.isLive).toBe(true);
+      expect(result.current.periodLabel).toBe('3º quarto · 04:10');
+      const columns = result.current.boxScore?.columns.map((column) => column.slug) ?? [];
+      expect(columns).toContain('fouls');
+      expect(columns).not.toContain('fouls_personal');
+      expect(result.current.boxScore?.home.rows.map((item) => [item.playerId, item.photoUrl])).toEqual([['a1', 'photo-a1'], ['', '']]);
+      expect(result.current.boxScore?.home.totals).toMatchObject({ points: '21' });
+    });
+
+    it('shows the time alone where the sport names no period', async () => {
+      getOverview.mockResolvedValue(playOverview('basketball_3x3'));
+      getReadPlane.mockResolvedValue({ status: 'updated', game: projection({ clock: { period: 1, remaining_ms: 312000, running: true } }), etag: null });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.periodLabel).toBe('05:12'));
+      expect(result.current.boxScore?.columns.map((column) => column.slug)).toEqual(['points']);
+    });
+
+    it('shows no time without a clock', async () => {
+      getOverview.mockResolvedValue(playOverview('basketball_3x3'));
+      getReadPlane.mockResolvedValue({ status: 'updated', game: projection({ clock: null }), etag: null });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.score).toEqual({ homeScore: 21, awayScore: 19 }));
+      expect(result.current.periodLabel).toBeNull();
+    });
+
+    it('keeps the saved box score without full live updates', async () => {
+      getOverview.mockResolvedValue(playOverview('basketball_5x5', null));
+      getReadPlane.mockResolvedValue({ status: 'updated', game: projection(), etag: null });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.score).toEqual({ homeScore: 21, awayScore: 19 }));
+      expect(result.current.boxScore?.columns).toEqual(boxScore.columns);
+      expect(result.current.boxScore?.home.totals).toEqual({ points: '11' });
+    });
+
+    it('drops the live badge once the record is finished', async () => {
+      getOverview.mockResolvedValue(playOverview());
+      getReadPlane.mockResolvedValue({ status: 'updated', game: projection({ game_status: 'finished' }), etag: null });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.score).toEqual({ homeScore: 21, awayScore: 19 }));
+      expect(result.current.isLive).toBe(false);
+      expect(result.current.periodLabel).toBeNull();
+    });
   });
 });

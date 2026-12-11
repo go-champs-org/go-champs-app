@@ -5,6 +5,7 @@ import { Game } from '../../models/GameModel';
 import { formatGameTime } from '../../domain/usecases/shared/gameDateTime';
 import { isLiveGame, showsScore } from '../../domain/usecases/shared/liveScore';
 import { teamShortName } from '../../domain/usecases/shared/phasePresentation';
+import { RecordingPlatform } from '../../domain/usecases/shared/readPlane';
 import { useLiveScore } from '../../viewmodels/LiveScoreViewModel';
 import { LiveBadge } from '../competition/LiveBadge';
 import { TeamBadge } from '../competition/TeamBadge';
@@ -21,6 +22,8 @@ type Props = {
   // row still opens the game.
   onPressTeam: (teamId: string) => void;
   apiBaseUrl?: string;
+  // A Play tournament's live scores are read from the Read Plane.
+  recordingPlatform?: RecordingPlatform;
 };
 
 const UNDECIDED = 'A definir';
@@ -74,14 +77,26 @@ const GameSide = ({ teamId, name, fullName, logoUrl, score, emphasis, onPressTea
   );
 };
 
-type GameRowProps = { game: Game; apiBaseUrl?: string; onPress: () => void; onPressTeam: (teamId: string) => void };
+type GameRowProps = {
+  game: Game;
+  apiBaseUrl?: string;
+  recordingPlatform?: RecordingPlatform;
+  onPress: () => void;
+  onPressTeam: (teamId: string) => void;
+};
 
 // One game as the public "Partidas" card prints it: time and a live badge,
 // the venue, then each side by logo and short name with its score.
-const GameRow = ({ game, apiBaseUrl, onPress, onPressTeam }: GameRowProps) => {
+const GameRow = ({ game, apiBaseUrl, recordingPlatform, onPress, onPressTeam }: GameRowProps) => {
   const styles = useStyles();
   const live = isLiveGame(game.live_state);
-  const score = useLiveScore(game.id, live, { homeScore: game.home_score, awayScore: game.away_score }, apiBaseUrl);
+  const score = useLiveScore(
+    game.id,
+    live,
+    { homeScore: game.home_score, awayScore: game.away_score },
+    apiBaseUrl,
+    recordingPlatform
+  );
   const shown = showsScore(game);
   const homeName = teamShortName(game.home_team ?? undefined, game.home_placeholder, UNDECIDED);
   const awayName = teamShortName(game.away_team ?? undefined, game.away_placeholder, UNDECIDED);
@@ -124,7 +139,17 @@ const GameRow = ({ game, apiBaseUrl, onPress, onPressTeam }: GameRowProps) => {
   );
 };
 
-export const GamesPanel = ({ phaseTitle, dateKeys, selectedDate, onSelectDate, games, onPressGame, onPressTeam, apiBaseUrl }: Props) => {
+export const GamesPanel = ({
+  phaseTitle,
+  dateKeys,
+  selectedDate,
+  onSelectDate,
+  games,
+  onPressGame,
+  onPressTeam,
+  apiBaseUrl,
+  recordingPlatform,
+}: Props) => {
   const theme = useTheme();
   const styles = useStyles();
   const index = selectedDate ? dateKeys.indexOf(selectedDate) : -1;
@@ -162,7 +187,7 @@ export const GamesPanel = ({ phaseTitle, dateKeys, selectedDate, onSelectDate, g
           </View>
         ) : null}
         {games.length ? (
-          games.map((game) => <GameRow key={game.id} game={game} apiBaseUrl={apiBaseUrl} onPress={() => onPressGame(game.id)} onPressTeam={onPressTeam} />)
+          games.map((game) => <GameRow key={game.id} game={game} apiBaseUrl={apiBaseUrl} recordingPlatform={recordingPlatform} onPress={() => onPressGame(game.id)} onPressTeam={onPressTeam} />)
         ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>Sem partidas para esta data</Text>

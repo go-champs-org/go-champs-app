@@ -30,6 +30,7 @@ const overview = (overrides: Partial<TeamOverview> = {}): TeamOverview => ({
     defaultSortByScope: { aggregate: 'points', per_game: null },
   },
   gameDays: [{ key: '2026-01-02', label: '2 de janeiro de 2026', games: gamesFixture }],
+  recordingPlatform: 'scoreboard',
   ...overrides,
 });
 

@@ -10,6 +10,7 @@ import { GoChampsAccountIdentityRepository } from '../data/repositories/GoChamps
 import { GoChampsAccountRepository } from '../data/repositories/GoChampsAccountRepository';
 import { GoChampsAthleteProfileRepository } from '../data/repositories/GoChampsAthleteProfileRepository';
 import { GoChampsMediaUploadRepository } from '../data/repositories/GoChampsMediaUploadRepository';
+import { GoChampsReadPlaneRepository } from '../data/repositories/GoChampsReadPlaneRepository';
 import { GoChampsScoreboardRepository } from '../data/repositories/GoChampsScoreboardRepository';
 import { GoChampsOrganizationRepository } from '../data/repositories/GoChampsOrganizationRepository';
 import { GoChampsTournamentRepository } from '../data/repositories/GoChampsTournamentRepository';
@@ -23,6 +24,7 @@ import { GetAthleteGamesUseCase } from '../domain/usecases/GetAthleteGamesUseCas
 import { GetAthleteHomeUseCase } from '../domain/usecases/GetAthleteHomeUseCase';
 import { GetGameOverviewUseCase } from '../domain/usecases/GetGameOverviewUseCase';
 import { GetLiveScoreUseCase } from '../domain/usecases/GetLiveScoreUseCase';
+import { GetReadPlaneGameUseCase } from '../domain/usecases/GetReadPlaneGameUseCase';
 import { GetOrganizationOverviewUseCase } from '../domain/usecases/GetOrganizationOverviewUseCase';
 import { GetPhaseOverviewUseCase } from '../domain/usecases/GetPhaseOverviewUseCase';
 import { GetPinnedTournamentIdsUseCase } from '../domain/usecases/GetPinnedTournamentIdsUseCase';
@@ -56,6 +58,7 @@ const accountIdentityRepository = new GoChampsAccountIdentityRepository(apiClien
 const registrationRepository = new GoChampsRegistrationRepository(apiClient);
 const mediaUploadRepository = new GoChampsMediaUploadRepository(apiClient, new FetchFileTransport());
 const scoreboardRepository = new GoChampsScoreboardRepository(httpClient);
+const readPlaneRepository = new GoChampsReadPlaneRepository(httpClient);
 const pinnedTournamentsRepository = new LocalPinnedTournamentsRepository(pinnedTournamentsStore);
 
 export const container = {
@@ -64,6 +67,7 @@ export const container = {
   getOrganizationDirectory: new GetOrganizationDirectoryUseCase(organizationRepository),
   getTournamentOverview: new GetTournamentOverviewUseCase(tournamentRepository),
   getLiveScore: new GetLiveScoreUseCase(scoreboardRepository),
+  getReadPlaneGame: new GetReadPlaneGameUseCase(readPlaneRepository),
   getPhaseOverview: new GetPhaseOverviewUseCase(tournamentRepository),
   getStatLeaders: new GetStatLeadersUseCase(tournamentRepository),
   getTournamentStats: new GetTournamentStatsUseCase(tournamentRepository),

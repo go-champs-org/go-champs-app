@@ -1,4 +1,5 @@
 import { Game } from './GameModel';
+import { RecordingPlatform } from './ReadPlaneGame';
 
 export type GameAsset = {
   id: string;
@@ -143,6 +144,9 @@ export type GameOverview = {
   game: GameDetail;
   sportSlug: string;
   liveSiteUpdate: string | null;
+  // Which client records the tournament's games, and so where its live feed
+  // is read from: `play` reads the Read Plane, anything else the scoreboard.
+  recordingPlatform: RecordingPlatform;
   // Null when the page has no box score section at all.
   boxScore: GameBoxScore | null;
 };

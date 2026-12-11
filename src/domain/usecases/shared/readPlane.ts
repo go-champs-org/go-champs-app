@@ -87,3 +87,14 @@ export const readPlaneClockLabel = (
   sportSlug: string | undefined
 ): string | null =>
   (sportSlug === BASKETBALL_5X5 ? livePeriodLabel(update.period, update.timeLeft) : null) ?? update.timeLeft;
+
+// A card's footer has no room to name a period: it reads it by number, "P2 ·
+// 10:00", basketball's first overtime being P5. The time alone without a
+// period; null without a clock.
+const periodNumber = (period: LivePeriod): number =>
+  period.type === 'quarter' ? period.number : period.number + BASKETBALL_QUARTERS;
+
+export const readPlaneCardClockLabel = ({ period, timeLeft }: Pick<LiveScoreUpdate, 'period' | 'timeLeft'>): string | null => {
+  if (!timeLeft) return null;
+  return period ? `P${periodNumber(period)} · ${timeLeft}` : timeLeft;
+};

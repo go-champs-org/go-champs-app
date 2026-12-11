@@ -5,7 +5,7 @@ import { Game } from '../../models/GameModel';
 import { formatGameTime } from '../../domain/usecases/shared/gameDateTime';
 import { isLiveGame, showsScore } from '../../domain/usecases/shared/liveScore';
 import { teamShortName } from '../../domain/usecases/shared/phasePresentation';
-import { readPlaneClockLabel, RecordingPlatform } from '../../domain/usecases/shared/readPlane';
+import { readPlaneCardClockLabel, RecordingPlatform } from '../../domain/usecases/shared/readPlane';
 import { useLiveGame } from '../../viewmodels/LiveScoreViewModel';
 import { LiveBadge } from '../competition/LiveBadge';
 import { TeamBadge } from '../competition/TeamBadge';
@@ -24,8 +24,6 @@ type Props = {
   apiBaseUrl?: string;
   // A Play tournament's live scores and clocks are read from the Read Plane.
   recordingPlatform?: RecordingPlatform;
-  // Names a Play game's period beside its clock (basketball 5x5 only).
-  sportSlug?: string;
 };
 
 const UNDECIDED = 'A definir';
@@ -83,23 +81,22 @@ type GameRowProps = {
   game: Game;
   apiBaseUrl?: string;
   recordingPlatform?: RecordingPlatform;
-  sportSlug?: string;
   onPress: () => void;
   onPressTeam: (teamId: string) => void;
 };
 
 // One game as the public "Partidas" card prints it: time and a live badge,
-// the venue, then each side by logo and short name with its score. A Play
-// game's period and time sit beside the badge as the Read Plane serves them,
-// with no local countdown; a scoreboard game shows the badge alone, and a
-// null clock shows nothing. The feed is the one the score reads, so the clock
-// adds no poll.
-const GameRow = ({ game, apiBaseUrl, recordingPlatform, sportSlug, onPress, onPressTeam }: GameRowProps) => {
+// the venue, then each side by logo and short name with its score. A live
+// Play game adds a footer, centred, with its period by number and its time as
+// the Read Plane serves them, "P2 · 10:00", with no local countdown; a
+// scoreboard game has none, and neither has a null clock. The feed is the one
+// the score reads, so the clock adds no poll.
+const GameRow = ({ game, apiBaseUrl, recordingPlatform, onPress, onPressTeam }: GameRowProps) => {
   const styles = useStyles();
   const live = isLiveGame(game.live_state);
-  const feed = useLiveGame(game.id, live, apiBaseUrl, { recordingPlatform, sportSlug });
+  const feed = useLiveGame(game.id, live, apiBaseUrl, { recordingPlatform });
   const score = feed?.score ?? { homeScore: game.home_score, awayScore: game.away_score };
-  const clock = live && recordingPlatform === 'play' && feed ? readPlaneClockLabel(feed, sportSlug) : null;
+  const clock = live && recordingPlatform === 'play' && feed ? readPlaneCardClockLabel(feed) : null;
   const shown = showsScore(game);
   const homeName = teamShortName(game.home_team ?? undefined, game.home_placeholder, UNDECIDED);
   const awayName = teamShortName(game.away_team ?? undefined, game.away_placeholder, UNDECIDED);
@@ -117,7 +114,6 @@ const GameRow = ({ game, apiBaseUrl, recordingPlatform, sportSlug, onPress, onPr
         <View style={styles.timeRow}>
           <Text style={styles.time}>{formatGameTime(game.datetime)}</Text>
           {live ? <LiveBadge /> : null}
-          {clock ? <Text testID="card-live-clock" style={styles.liveClock}>{clock}</Text> : null}
         </View>
         {game.location ? <Text numberOfLines={1} style={styles.venue}>{game.location}</Text> : null}
       </View>
@@ -139,6 +135,7 @@ const GameRow = ({ game, apiBaseUrl, recordingPlatform, sportSlug, onPress, onPr
         score={shown ? score.awayScore : null}
         emphasis={emphasisOf(game.is_finished, game.away_score, game.home_score)}
       />
+      {clock ? <Text testID="card-live-clock" style={styles.liveClock}>{clock}</Text> : null}
     </TouchableOpacity>
   );
 };
@@ -153,7 +150,6 @@ export const GamesPanel = ({
   onPressTeam,
   apiBaseUrl,
   recordingPlatform,
-  sportSlug,
 }: Props) => {
   const theme = useTheme();
   const styles = useStyles();
@@ -198,7 +194,6 @@ export const GamesPanel = ({
               game={game}
               apiBaseUrl={apiBaseUrl}
               recordingPlatform={recordingPlatform}
-              sportSlug={sportSlug}
               onPress={() => onPressGame(game.id)}
               onPressTeam={onPressTeam}
             />
@@ -254,7 +249,7 @@ const useStyles = makeStyles((theme) => ({
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.sm, marginBottom: 2 },
   timeRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   time: { color: theme.colors.subtleText, fontSize: 12 },
-  liveClock: { color: theme.colors.subtleText, fontSize: 12, fontVariant: ['tabular-nums'] },
+  liveClock: { color: theme.colors.subtleText, fontSize: 12, textAlign: 'center', fontVariant: ['tabular-nums'] },
   venue: { flexShrink: 1, color: theme.colors.subtleText, fontSize: 12, textTransform: 'uppercase' },
   side: { minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
   // The name's own width is its link, so a tap beside it still opens the game.

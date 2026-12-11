@@ -4,6 +4,7 @@ import {
   READ_PLANE_POLLING_INTERVAL_MS,
   readPlaneBaseUrlFor,
   readPlaneBasketballPeriod,
+  readPlaneCardClockLabel,
   readPlaneClockLabel,
   readPlaneGameEnded,
   readPlaneGameUrl,
@@ -104,5 +105,16 @@ describe('readPlane', () => {
     [{ period: null, timeLeft: null }, undefined, null],
   ])('reads the clock %o of a %s game beside the badge as %s', (update, sportSlug, expected) => {
     expect(readPlaneClockLabel(update, sportSlug)).toBe(expected);
+  });
+
+  it.each([
+    [{ period: { type: 'quarter' as const, number: 1 }, timeLeft: '10:00' }, 'P1 · 10:00'],
+    [{ period: { type: 'quarter' as const, number: 4 }, timeLeft: '00:36' }, 'P4 · 00:36'],
+    [{ period: { type: 'overtime' as const, number: 1 }, timeLeft: '05:00' }, 'P5 · 05:00'],
+    [{ period: { type: 'overtime' as const, number: 2 }, timeLeft: '01:02' }, 'P6 · 01:02'],
+    [{ period: null, timeLeft: '04:10' }, '04:10'],
+    [{ period: null, timeLeft: null }, null],
+  ])("reads the clock %o in a card's footer as %s", (update, expected) => {
+    expect(readPlaneCardClockLabel(update)).toBe(expected);
   });
 });

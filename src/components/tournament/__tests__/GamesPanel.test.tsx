@@ -37,37 +37,37 @@ describe('GamesPanel live card', () => {
   beforeEach(() => jest.clearAllMocks());
   afterEach(() => resetReadPlaneFeeds());
 
-  it("shows a Play 5x5 game's period and time beside the badge, as the Read Plane serves it", async () => {
+  it("shows a Play game's period by number and its time in the footer, as the Read Plane serves them", async () => {
     getReadPlane.mockResolvedValue({
       status: 'updated',
       game: readPlaneGame({ clock: { period: 5, remaining_ms: 61500, running: true } }),
       etag: null,
     });
-    const screen = renderPanel({ recordingPlatform: 'play', sportSlug: 'basketball_5x5' });
+    const screen = renderPanel({ recordingPlatform: 'play' });
     await settle();
-    expect(screen.getByTestId('card-live-clock').props.children).toBe('1ª prorrogação · 01:02');
+    expect(screen.getByTestId('card-live-clock').props.children).toBe('P5 · 01:02');
     expect(screen.getByText('42')).toBeTruthy();
     expect(getLive).not.toHaveBeenCalled();
   });
 
-  it('shows the time alone for a sport whose periods the card does not name', async () => {
+  it('reads the first period as P1', async () => {
     getReadPlane.mockResolvedValue({ status: 'updated', game: readPlaneGame(), etag: null });
-    const screen = renderPanel({ recordingPlatform: 'play', sportSlug: 'basketball_3x3' });
+    const screen = renderPanel({ recordingPlatform: 'play' });
     await settle();
-    expect(screen.getByTestId('card-live-clock').props.children).toBe('05:12');
+    expect(screen.getByTestId('card-live-clock').props.children).toBe('P1 · 05:12');
   });
 
-  it('shows nothing beside the badge without a clock', async () => {
+  it('has no footer without a clock', async () => {
     getReadPlane.mockResolvedValue({ status: 'updated', game: readPlaneGame({ clock: null }), etag: null });
-    const screen = renderPanel({ recordingPlatform: 'play', sportSlug: 'basketball_5x5' });
+    const screen = renderPanel({ recordingPlatform: 'play' });
     await settle();
     expect(screen.getByText('42')).toBeTruthy();
     expect(screen.queryByTestId('card-live-clock')).toBeNull();
   });
 
-  it('keeps the badge alone on a scoreboard card', async () => {
+  it('keeps a scoreboard card without a footer', async () => {
     getLive.mockResolvedValue({ score: { homeScore: 5, awayScore: 3 }, ended: false, period: { type: 'quarter', number: 2 }, timeLeft: '07:32' });
-    const screen = renderPanel({ sportSlug: 'basketball_5x5' });
+    const screen = renderPanel();
     await settle();
     expect(screen.getByText('5')).toBeTruthy();
     expect(screen.getByLabelText('Ao vivo')).toBeTruthy();

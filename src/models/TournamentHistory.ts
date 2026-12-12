@@ -27,6 +27,9 @@ export interface Data {
 
 export interface ScoreboardSetting {
   live_site_update?: string | null;
+  // Which client records the tournament's games (GC-394): `scoreboard` or
+  // `play`. The API defaults it to `scoreboard`.
+  recording_platform?: string | null;
 }
 
 export interface Organization {

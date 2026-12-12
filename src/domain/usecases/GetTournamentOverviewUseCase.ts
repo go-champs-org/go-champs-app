@@ -1,4 +1,5 @@
 import { TournamentRepository } from '../repositories/TournamentRepository';
+import { RecordingPlatform, recordingPlatformOf } from './shared/readPlane';
 import { PhaseKind, phaseKind } from './shared/phasePresentation';
 
 export type TournamentTeam = {
@@ -39,6 +40,8 @@ export type TournamentOverview = {
   hasAggregatedPlayerStats: boolean;
   sportSlug: string;
   playerStats: { slug: string | null; title: string }[];
+  // Where a live game's feed is read from (GC-394): the Read Plane for `play`.
+  recordingPlatform: RecordingPlatform;
 };
 
 export class GetTournamentOverviewUseCase {
@@ -78,6 +81,7 @@ export class GetTournamentOverviewUseCase {
       hasAggregatedPlayerStats: Boolean(data.has_aggregated_player_stats),
       sportSlug: data.sport_slug || '',
       playerStats: data.player_stats ?? [],
+      recordingPlatform: recordingPlatformOf(data.scoreboard_setting),
     };
   }
 }

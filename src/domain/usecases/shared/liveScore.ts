@@ -1,5 +1,5 @@
 import { API_CONFIG } from '../../../core/config/apiConfig';
-import { BoxScoreRow, BoxScoreTeamStats } from '../../../models/GameDetail';
+import { BoxScoreColumn, BoxScoreRow, BoxScoreTeamStats } from '../../../models/GameDetail';
 import { ScoreboardGameResponse, ScoreboardTeam } from '../../../models/ScoreboardGame';
 
 // Same cadence the public site and the CMS poll the scoreboard at.
@@ -13,14 +13,16 @@ export type LiveScore = { homeScore: number; awayScore: number };
 // from 5; each of those is an overtime, counted within its type.
 export type LivePeriod = { type: 'quarter' | 'overtime'; number: number };
 
-// One scoreboard response, everything the app reads off it: the score, whether
-// the game ended, the clock, and both sides' live box score.
+// One live feed response, everything the app reads off it: the score, whether
+// the game ended, the clock, and both sides' live box score. A feed whose box
+// score has columns of its own (the Read Plane's) names them; otherwise the
+// saved box score's columns stand.
 export type LiveScoreUpdate = {
   score: LiveScore;
   ended: boolean;
   period: LivePeriod | null;
   timeLeft: string | null;
-  boxScore: { home: BoxScoreTeamStats; away: BoxScoreTeamStats };
+  boxScore: { home: BoxScoreTeamStats; away: BoxScoreTeamStats; columns?: BoxScoreColumn[] };
 };
 
 export const isLiveGame = (liveState: string | null | undefined): boolean => liveState === IN_PROGRESS;

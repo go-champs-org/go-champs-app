@@ -1,10 +1,19 @@
 import { act, renderHook } from '@testing-library/react-native';
+import React from 'react';
+import { NavigationContext } from '@react-navigation/native';
 import { container } from '../../di/container';
+import { readPlaneGame } from '../../test/fixtures/readPlaneFixtures';
 import { useLiveGame, useLiveScore } from '../LiveScoreViewModel';
+import { resetReadPlaneFeeds } from '../readPlaneFeed';
 
-jest.mock('../../di/container', () => ({ container: { getLiveScore: { execute: jest.fn() } } }));
+// The live feed reads whether its screen is in front; outside a navigator it is.
+jest.mock('@react-navigation/native', () => ({ NavigationContext: jest.requireActual('react').createContext(undefined) }));
+jest.mock('../../di/container', () => ({
+  container: { getLiveScore: { execute: jest.fn() }, getReadPlaneGame: { execute: jest.fn() } },
+}));
 
 const execute = container.getLiveScore.execute as jest.Mock;
+const readPlane = container.getReadPlaneGame.execute as jest.Mock;
 const initial = { homeScore: 0, awayScore: 0 };
 const update = (homeScore: number, awayScore: number, ended = false) => ({ score: { homeScore, awayScore }, ended });
 
@@ -84,5 +93,104 @@ describe('useLiveScore', () => {
     rerender({ gameId: 'game-2' });
     expect(result.current).toBeNull();
     expect(execute).toHaveBeenLastCalledWith('game-2');
+  });
+});
+
+describe('useLiveGame from the Read Plane', () => {
+  const tickFive = () => act(async () => { jest.advanceTimersByTime(5000); await Promise.resolve(); await Promise.resolve(); });
+  const flushAll = () => act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    execute.mockReset();
+    readPlane.mockReset();
+  });
+  afterEach(() => {
+    resetReadPlaneFeeds();
+    jest.useRealTimers();
+  });
+
+  it('reads a Play tournament from the Read Plane every five seconds, never from the scoreboard', async () => {
+    readPlane
+      .mockResolvedValueOnce({ status: 'updated', game: readPlaneGame(), etag: '"1-1"' })
+      .mockResolvedValueOnce({ status: 'updated', game: readPlaneGame({ scoreboard: { teams: [{ team_id: 'h', side: 'home', score: '44' }, { team_id: 'a', side: 'away', score: '39' }] } }), etag: '"1-2"' });
+    const { result } = renderHook(() => useLiveScore('game-1', true, initial, undefined, 'play'));
+    await flushAll();
+    expect(result.current).toEqual({ homeScore: 42, awayScore: 39 });
+    await tickFive();
+    await flushAll();
+    expect(result.current).toEqual({ homeScore: 44, awayScore: 39 });
+    expect(readPlane).toHaveBeenCalledWith('https://play-read.go-champs.com', 'game-1', null);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('reads a staging Play tournament from the staging Read Plane', async () => {
+    readPlane.mockResolvedValue({ status: 'updated', game: readPlaneGame(), etag: null });
+    renderHook(() => useLiveScore('game-1', true, initial, 'https://go-champs-api-staging.herokuapp.com/v1', 'play'));
+    await flushAll();
+    expect(readPlane).toHaveBeenCalledWith('https://play-read-staging.go-champs.com', 'game-1', null);
+  });
+
+  it('polls the same game in two cards once', async () => {
+    readPlane.mockResolvedValue({ status: 'updated', game: readPlaneGame(), etag: null });
+    renderHook(() => {
+      useLiveScore('game-1', true, initial, undefined, 'play');
+      return useLiveScore('game-1', true, initial, undefined, 'play');
+    });
+    await flushAll();
+    expect(readPlane).toHaveBeenCalledTimes(1);
+  });
+
+  it('polls nothing for a Play game that is not live', async () => {
+    const { result } = renderHook(() => useLiveScore('game-1', false, initial, undefined, 'play'));
+    await tickFive();
+    expect(readPlane).not.toHaveBeenCalled();
+    expect(execute).not.toHaveBeenCalled();
+    expect(result.current).toBe(initial);
+  });
+
+  it.each([undefined, 'scoreboard' as const])('keeps the scoreboard feed for a %s tournament', async (recordingPlatform) => {
+    execute.mockResolvedValue(update(5, 11));
+    const { result } = renderHook(() => useLiveScore('game-1', true, initial, undefined, recordingPlatform));
+    await flush();
+    expect(result.current).toEqual({ homeScore: 5, awayScore: 11 });
+    expect(readPlane).not.toHaveBeenCalled();
+  });
+
+  it('hands back the clock as served and the box score for the sport', async () => {
+    readPlane.mockResolvedValue({ status: 'updated', game: readPlaneGame({ clock: { period: 2, remaining_ms: 312300, running: true } }), etag: null });
+    const { result } = renderHook(() => useLiveGame('game-1', true, undefined, { recordingPlatform: 'play', sportSlug: 'basketball_5x5' }));
+    await flushAll();
+    expect(result.current).toMatchObject({ period: { type: 'quarter', number: 2 }, timeLeft: '05:13', ended: false });
+    expect(result.current?.boxScore.columns?.map((column) => column.slug)).toContain('fouls');
+  });
+
+  it('polls only while its screen is in front, and fetches at once on coming back', async () => {
+    readPlane.mockResolvedValue({ status: 'unchanged' });
+    const listeners: Record<string, () => void> = {};
+    let focused = true;
+    const navigation = {
+      isFocused: () => focused,
+      addListener: (event: string, listener: () => void) => {
+        listeners[event] = listener;
+        return () => { delete listeners[event]; };
+      },
+    };
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      React.createElement(NavigationContext.Provider, { value: navigation as never }, children);
+    renderHook(() => useLiveScore('game-1', true, initial, undefined, 'play'), { wrapper });
+    await flushAll();
+    expect(readPlane).toHaveBeenCalledTimes(1);
+
+    focused = false;
+    await act(async () => { listeners.blur(); });
+    await tickFive();
+    await tickFive();
+    expect(readPlane).toHaveBeenCalledTimes(1);
+
+    focused = true;
+    await act(async () => { listeners.focus(); });
+    await flushAll();
+    expect(readPlane).toHaveBeenCalledTimes(2);
   });
 });

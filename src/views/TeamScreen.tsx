@@ -53,6 +53,7 @@ const TeamScreen: React.FC<Props> = ({ route }) => {
           days={overview.gameDays}
           onPressGame={(gameId) => navigation.navigate('GameDetailScreen', { gameId, apiBaseUrl })}
           apiBaseUrl={apiBaseUrl}
+          recordingPlatform={overview.recordingPlatform}
         />
       );
     }

@@ -95,10 +95,20 @@ describe('GetGameOverviewUseCase', () => {
     expect((await new GetGameOverviewUseCase(repository).execute('game-1')).boxScore).toBeNull();
   });
 
+  it.each([
+    [{ live_site_update: 'full-live-update', recording_platform: 'play' }, 'play'],
+    [{ live_site_update: 'full-live-update', recording_platform: 'scoreboard' }, 'scoreboard'],
+    [{ live_site_update: 'full-live-update' }, 'scoreboard'],
+    [null, 'scoreboard'],
+  ])('reads where the live feed comes from off the scoreboard setting %o', async (setting, expected) => {
+    const repository = repositoryWith({ getTournamentHistory: jest.fn().mockResolvedValue(tournament({ scoreboard_setting: setting })) });
+    expect((await new GetGameOverviewUseCase(repository).execute('game-1')).recordingPlatform).toBe(expected);
+  });
+
   it('keeps the game when the tournament is unavailable', async () => {
     const repository = repositoryWith({ getTournamentHistory: jest.fn().mockRejectedValue(new Error('offline')) });
     const result = await new GetGameOverviewUseCase(repository).execute('game-1');
-    expect(result).toMatchObject({ sportSlug: '', liveSiteUpdate: null, boxScore: null });
+    expect(result).toMatchObject({ sportSlug: '', liveSiteUpdate: null, recordingPlatform: 'scoreboard', boxScore: null });
     expect(result.game.id).toBe('game-1');
   });
 

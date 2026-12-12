@@ -63,6 +63,7 @@ const TournamentScreen: React.FC<Props> = ({ route }) => {
           onPressGame={(gameId) => navigation.navigate('GameDetailScreen', { gameId, apiBaseUrl })}
           onPressTeam={openTeam}
           apiBaseUrl={apiBaseUrl}
+          recordingPlatform={tournament.recordingPlatform}
         />
       );
     }

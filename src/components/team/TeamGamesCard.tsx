@@ -3,6 +3,7 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { Game } from '../../models/GameModel';
 import { formatGameTime } from '../../domain/usecases/shared/gameDateTime';
 import { isLiveGame, showsScore } from '../../domain/usecases/shared/liveScore';
+import { RecordingPlatform } from '../../domain/usecases/shared/readPlane';
 import { GameDay, gameWinner, SideEmphasis, sideEmphasis } from '../../domain/usecases/shared/teamPresentation';
 import { useLiveScore } from '../../viewmodels/LiveScoreViewModel';
 import { LiveBadge } from '../competition/LiveBadge';
@@ -13,6 +14,8 @@ type Props = {
   days: GameDay[];
   onPressGame: (gameId: string) => void;
   apiBaseUrl?: string;
+  // A Play tournament's live scores are read from the Read Plane.
+  recordingPlatform?: RecordingPlatform;
 };
 
 const UNDECIDED = 'A definir';
@@ -34,15 +37,21 @@ const GameSide = ({ name, logoUrl, emphasis, align }: SideProps) => {
   );
 };
 
-type RowProps = { game: Game; apiBaseUrl?: string; onPress: () => void; first: boolean };
+type RowProps = { game: Game; apiBaseUrl?: string; recordingPlatform?: RecordingPlatform; onPress: () => void; first: boolean };
 
 // One game as the public team page lists it: home, the score over the kickoff
 // time (and the live badge), away. A live game keeps its score running from
 // the scoreboard, like the Jogos panel.
-const GameRow = ({ game, apiBaseUrl, onPress, first }: RowProps) => {
+const GameRow = ({ game, apiBaseUrl, recordingPlatform, onPress, first }: RowProps) => {
   const styles = useStyles();
   const live = isLiveGame(game.live_state);
-  const score = useLiveScore(game.id, live, { homeScore: game.home_score, awayScore: game.away_score }, apiBaseUrl);
+  const score = useLiveScore(
+    game.id,
+    live,
+    { homeScore: game.home_score, awayScore: game.away_score },
+    apiBaseUrl,
+    recordingPlatform
+  );
   const winner = gameWinner(game);
   const home = sideEmphasis(winner, 'home');
   const away = sideEmphasis(winner, 'away');
@@ -76,7 +85,7 @@ const GameRow = ({ game, apiBaseUrl, onPress, first }: RowProps) => {
 
 // The team's games by day, newest first; a day's games share one bordered
 // block, the way the public team page stacks them.
-export const TeamGamesCard = ({ days, onPressGame, apiBaseUrl }: Props) => {
+export const TeamGamesCard = ({ days, onPressGame, apiBaseUrl, recordingPlatform }: Props) => {
   const styles = useStyles();
   return (
     <View style={styles.card} testID="team-games">
@@ -85,7 +94,14 @@ export const TeamGamesCard = ({ days, onPressGame, apiBaseUrl }: Props) => {
           {day.label ? <Text style={styles.dayLabel}>{day.label}</Text> : null}
           <View style={styles.dayGames}>
             {day.games.map((game, index) => (
-              <GameRow key={game.id} game={game} apiBaseUrl={apiBaseUrl} first={index === 0} onPress={() => onPressGame(game.id)} />
+              <GameRow
+                key={game.id}
+                game={game}
+                apiBaseUrl={apiBaseUrl}
+                recordingPlatform={recordingPlatform}
+                first={index === 0}
+                onPress={() => onPressGame(game.id)}
+              />
             ))}
           </View>
         </View>

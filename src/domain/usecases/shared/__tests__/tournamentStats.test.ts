@@ -29,6 +29,7 @@ const tournament = (overrides: Partial<TournamentOverview> = {}): TournamentOver
   defaultPhaseId: 'ph2',
   hasAggregatedPlayerStats: true,
   sportSlug: 'basketball_5x5',
+  recordingPlatform: 'scoreboard',
   playerStats: stats('assists', 'points', 'disqualifications', 'game_played', 'points_per_game', 'minutes_played_per_game', null),
   ...overrides,
 });

@@ -11,6 +11,8 @@ export type HttpResponse<T = unknown> = {
   ok: boolean;
   status: number;
   data: T;
+  // Response headers by lower-case name, when the transport exposes them.
+  headers?: HttpHeaders;
 };
 
 export interface HttpClient {

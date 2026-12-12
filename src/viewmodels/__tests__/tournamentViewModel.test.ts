@@ -29,6 +29,7 @@ const overview: TournamentOverview = {
   defaultPhaseId: 'draw',
   hasAggregatedPlayerStats: true,
   sportSlug: 'basketball_5x5',
+  recordingPlatform: 'scoreboard',
   playerStats: [],
 };
 

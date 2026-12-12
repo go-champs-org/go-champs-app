@@ -1,6 +1,7 @@
 import { AppError } from '../../core/errors/AppError';
 import { BoxScoreRow } from '../../models/GameDetail';
 import { TournamentRepository } from '../repositories/TournamentRepository';
+import { RecordingPlatform, recordingPlatformOf } from './shared/readPlane';
 import { StatScope } from './shared/statLeaders';
 import { GameDay, LabelledCoach, labelCoaches, rosterTotals, teamGameDays, teamRosterRows } from './shared/teamPresentation';
 import { defaultStatKey, StatColumn, statColumnsFor } from './shared/tournamentStats';
@@ -26,6 +27,8 @@ export type TeamOverview = {
   coaches: LabelledCoach[];
   roster: TeamRoster;
   gameDays: GameDay[];
+  // Where a live game's feed is read from (GC-394): the Read Plane for `play`.
+  recordingPlatform: RecordingPlatform;
 };
 
 const SCOPES: StatScope[] = ['aggregate', 'per_game'];
@@ -72,6 +75,7 @@ export class GetTeamOverviewUseCase {
         defaultSortByScope: Object.fromEntries(scopes.map((scope) => [scope, defaultStatKey({ columnsByScope }, scope)])),
       },
       gameDays: teamGameDays(games),
+      recordingPlatform: recordingPlatformOf(data.scoreboard_setting),
     };
   }
 }

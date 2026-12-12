@@ -80,6 +80,14 @@ describe('GetTeamOverviewUseCase', () => {
       { playerId: 'p1', name: 'Ana', number: '7', photoUrl: undefined, stats: { points: '20', points_per_game: '10', field_goal_percentage: '50' } },
     ]);
     expect(overview.gameDays.map((day) => day.key)).toEqual(['2026-01-02', '2026-01-01']);
+    expect(overview.recordingPlatform).toBe('scoreboard');
+  });
+
+  it('reads a Play tournament, whose live games come from the Read Plane', async () => {
+    const { useCase } = repositoryWith({
+      getTournamentHistory: jest.fn().mockResolvedValue(history({ scoreboard_setting: { recording_platform: 'play' } })),
+    });
+    expect((await useCase.execute('t1', 'team-a')).recordingPlatform).toBe('play');
   });
 
   it('keeps the roster when the schedule or the numbers fail', async () => {

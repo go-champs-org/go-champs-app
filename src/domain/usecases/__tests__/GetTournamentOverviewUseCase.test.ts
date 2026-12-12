@@ -61,6 +61,12 @@ describe('GetTournamentOverviewUseCase', () => {
     } as never).run();
     expect(overview).toMatchObject({
       phases: [], teams: [], players: [], playerStats: [], defaultPhaseId: null, organizationName: '', organizationSlug: '', sportSlug: '', logoUrl: null,
+      recordingPlatform: 'scoreboard',
     });
+  });
+
+  it('reads a Play tournament, whose live games come from the Read Plane', async () => {
+    const overview = await execute({ scoreboard_setting: { recording_platform: 'play' } }).run();
+    expect(overview.recordingPlatform).toBe('play');
   });
 });

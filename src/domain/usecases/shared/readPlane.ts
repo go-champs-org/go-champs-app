@@ -1,0 +1,100 @@
+import { API_CONFIG } from '../../../core/config/apiConfig';
+import { ReadPlaneClock, ReadPlaneGameResponse, ReadPlaneSide, RecordingPlatform } from '../../../models/ReadPlaneGame';
+import { BASKETBALL_5X5 } from './boxScore';
+import { LivePeriod, livePeriodLabel, LiveScore, LiveScoreUpdate } from './liveScore';
+import { readPlaneBoxScore } from './readPlaneBoxScore';
+
+// A game the Play client records is read from the Read Plane, not from the
+// go_champs_scoreboard (Read contract v1, play-operations-ts-apps
+// docs/read-contract.md; go-champs-web apps/public/src/games/readPlane.ts).
+
+// The contract's interval: the live answer is cached for 5 seconds, and a
+// shorter poll spends requests against the account's daily budget to receive
+// the same bytes.
+export const READ_PLANE_POLLING_INTERVAL_MS = 5000;
+
+export type { RecordingPlatform };
+
+// Anything but `play` — `scoreboard`, a missing setting or a value this app
+// does not know — keeps the scoreboard feed it always had.
+export const recordingPlatformOf = (setting: { recording_platform?: string | null } | null | undefined): RecordingPlatform =>
+  setting?.recording_platform === 'play' ? 'play' : 'scoreboard';
+
+// The Read Plane deployment for the API a tournament came from: production
+// (also the default, when no API is named) or staging. Null for an API the
+// app does not know, which then has no Read Plane to poll.
+export const readPlaneBaseUrlFor = (apiBaseUrl?: string): string | null => {
+  if (!apiBaseUrl || apiBaseUrl === API_CONFIG.goChampsBaseUrl) return API_CONFIG.readPlaneBaseUrl;
+  if (apiBaseUrl.startsWith(API_CONFIG.stagingBaseUrl)) return API_CONFIG.stagingReadPlaneBaseUrl;
+  return null;
+};
+
+export const readPlaneGameUrl = (baseUrl: string, gameId: string): string =>
+  `${baseUrl.replace(/\/$/, '')}/v1/games/${gameId}`;
+
+// `finished` is the sealed record: nothing in the log moves after it.
+// `under_review` still takes corrections, so it keeps polling.
+export const readPlaneGameEnded = (response: ReadPlaneGameResponse): boolean => response.game_status === 'finished';
+
+// The score crosses as a decimal string.
+const sideScore = (response: ReadPlaneGameResponse, side: ReadPlaneSide): number => {
+  const score = Number(response.scoreboard.teams.find((team) => team.side === side)?.score);
+  return Number.isFinite(score) ? score : 0;
+};
+
+export const readPlaneScore = (response: ReadPlaneGameResponse): LiveScore => ({
+  homeScore: sideScore(response, 'home'),
+  awayScore: sideScore(response, 'away'),
+});
+
+// Basketball 5x5 plays four quarters and numbers every period after them on
+// from 5, the same reading the scoreboard feed gets.
+const BASKETBALL_QUARTERS = 4;
+
+export const readPlaneBasketballPeriod = (clock: ReadPlaneClock | null): LivePeriod | null => {
+  if (!clock || clock.period < 1) return null;
+  return clock.period <= BASKETBALL_QUARTERS
+    ? { type: 'quarter', number: clock.period }
+    : { type: 'overtime', number: clock.period - BASKETBALL_QUARTERS };
+};
+
+// Whole seconds, rounded up, as the table and the scoresheet read it: 597300
+// is "09:58". Shown as served, with no local countdown: the reading is the
+// one at the table's last operation and every poll repeats it, so ticking
+// locally made the time jump back on each poll.
+export const formatRemainingMs = (remainingMs: number): string => {
+  const totalSeconds = Math.ceil(Math.max(0, remainingMs) / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+};
+
+// One Read Plane response, read the way the scoreboard's is. A null clock
+// shows no period and no time.
+export const toReadPlaneLiveUpdate = (response: ReadPlaneGameResponse, sportSlug: string): LiveScoreUpdate => ({
+  score: readPlaneScore(response),
+  ended: readPlaneGameEnded(response),
+  period: readPlaneBasketballPeriod(response.clock),
+  timeLeft: response.clock ? formatRemainingMs(response.clock.remaining_ms) : null,
+  boxScore: readPlaneBoxScore(response, sportSlug),
+});
+
+// The Read Plane's clock as a line beside the live badge: "3º quarto · 04:10"
+// for basketball 5x5, whose periods the app names, and the time alone for any
+// other sport — a 3x3 game has one period. Null without a clock.
+export const readPlaneClockLabel = (
+  update: Pick<LiveScoreUpdate, 'period' | 'timeLeft'>,
+  sportSlug: string | undefined
+): string | null =>
+  (sportSlug === BASKETBALL_5X5 ? livePeriodLabel(update.period, update.timeLeft) : null) ?? update.timeLeft;
+
+// A card's footer has no room to name a period: it reads it by number, "P2 ·
+// 10:00", basketball's first overtime being P5. The time alone without a
+// period; null without a clock.
+const periodNumber = (period: LivePeriod): number =>
+  period.type === 'quarter' ? period.number : period.number + BASKETBALL_QUARTERS;
+
+export const readPlaneCardClockLabel = ({ period, timeLeft }: Pick<LiveScoreUpdate, 'period' | 'timeLeft'>): string | null => {
+  if (!timeLeft) return null;
+  return period ? `P${periodNumber(period)} · ${timeLeft}` : timeLeft;
+};

@@ -16,6 +16,7 @@ const tournament: TournamentOverview = {
   defaultPhaseId: null,
   hasAggregatedPlayerStats: true,
   sportSlug: 'basketball_5x5',
+  recordingPlatform: 'scoreboard',
   playerStats: [{ slug: 'points', title: 'PTS' }, { slug: 'points_per_game', title: 'PTS/J' }, { slug: 'assists', title: 'AST' }],
 };
 

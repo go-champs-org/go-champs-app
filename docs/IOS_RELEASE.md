@@ -25,6 +25,14 @@
 4. `iOS Production Build` responde ao CI aprovado de push main, faz checkout do SHA testado, constroi na nuvem EAS com incremento remoto e agenda envio ao TestFlight.
 5. Disparo manual do workflow tambem esta disponivel na main. Evitar novos pushes documentais durante um release para nao gerar builds extras.
 
+## Versao e numero de build
+
+- `CFBundleShortVersionString` (iOS) e `versionName` (Android) vem de `expo.version` em `app.json`. `ios/` e `android/` sao gerados (CNG) e ignorados pelo git; nao editar `MARKETING_VERSION` neles.
+- `CFBundleVersion`/`versionCode` sao remotos (`appVersionSource: remote` + `autoIncrement` no perfil `production`): o EAS incrementa a cada build. Nao definir `ios.buildNumber` nem `android.versionCode` em `app.json`.
+- Cada push na `main` gera uma build com a versao atual. Depois que uma versao e aprovada na App Store, o trem dela fecha: o proximo upload com a mesma versao e rejeitado (`ITMS-90186` / `ITMS-90062`), embora o workflow e o EAS Submit terminem com sucesso.
+- Por isso, assim que uma versao for aprovada (ou enviada para revisao), abrir um PR subindo `expo.version` em `app.json` (e `version` em `package.json`/`package-lock.json`) antes do proximo merge. Patch para correcoes, minor para funcionalidades.
+- 1.0.0 aprovada; build 1.0.0 (32) rejeitada pelo trem fechado. Proxima versao: 1.0.1.
+
 EAS Submit entrega o binario ao App Store Connect. Processamento, disponibilidade em TestFlight e revisao/publicacao publica sao etapas distintas. O build atual nao declara `ITSAppUsesNonExemptEncryption`; o App Store Connect pode exigir responder a classificacao de criptografia antes de liberar testes.
 
 ## Icones

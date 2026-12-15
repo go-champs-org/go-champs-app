@@ -13,6 +13,9 @@ export type GameOverviewSection = {
 
 const WALKOVERS = ['home_team_walkover', 'away_team_walkover'];
 
+// A walkover is awarded, not played: nobody led or compared anything.
+export const isWalkover = (game: Pick<GameDetail, 'result_type'>): boolean => WALKOVERS.includes(game.result_type || '');
+
 type Sources = {
   sportSlug: string;
   game: Pick<GameDetail, 'result_type' | 'period_scores'>;
@@ -25,7 +28,7 @@ type Sources = {
 // neither, nor does a walkover, which nobody played. One without the other
 // shows neither either, as on the web.
 export const gameOverviewSection = ({ sportSlug, game, isLive, boxScore, regulationPeriods }: Sources): GameOverviewSection | null => {
-  if (!HIGHLIGHT_SPORTS.includes(sportSlug) || isLive || WALKOVERS.includes(game.result_type || '')) return null;
+  if (!HIGHLIGHT_SPORTS.includes(sportSlug) || isLive || isWalkover(game)) return null;
 
   const periodTable = periodScoreTable(game.period_scores, regulationPeriods);
   const highlights = boxScore ? gameHighlights(sportSlug, boxScore.home.rows, boxScore.away.rows) : [];

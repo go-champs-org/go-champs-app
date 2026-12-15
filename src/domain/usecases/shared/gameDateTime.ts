@@ -58,3 +58,17 @@ export const formatDayKeyLong = (key: string): string => {
   if (!year || !month || !day) return '';
   return `${day} de ${MONTH_NAMES[month - 1]} de ${year}`;
 };
+
+// When a game went live or ended is a real instant the API stamped, not a
+// typed wall clock: it reads on the clock where the games are played, as on
+// the public site. São Paulo keeps UTC-3 all year (no daylight saving since
+// 2019), so a fixed offset reads it without Intl time zone data.
+const SCHEDULE_OFFSET_HOURS = -3;
+
+// '31/10/2026, 10:30'
+export const formatGameInstant = (iso: string | null | undefined): string => {
+  if (!iso) return '';
+  const date = parse(iso);
+  if (!date) return '';
+  return formatGameDateTime(new Date(date.getTime() + SCHEDULE_OFFSET_HOURS * 3600_000).toISOString());
+};

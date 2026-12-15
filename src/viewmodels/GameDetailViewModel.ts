@@ -4,7 +4,9 @@ import { container } from '../di/container';
 import { BASKETBALL_5X5, pollsLiveBoxScore, rankRows, withLiveStats } from '../domain/usecases/shared/boxScore';
 import { isLiveGame, livePeriodLabel, LiveScore, showsScore } from '../domain/usecases/shared/liveScore';
 import { readPlaneClockLabel } from '../domain/usecases/shared/readPlane';
-import { gameOverviewSection } from '../domain/usecases/shared/gameOverviewSection';
+import { gameDetails } from '../domain/usecases/shared/gameDetails';
+import { gameOverviewSection, isWalkover } from '../domain/usecases/shared/gameOverviewSection';
+import { teamComparison } from '../domain/usecases/shared/teamComparison';
 import { GameBoxScore, GameOverview } from '../models/GameDetail';
 import { useLiveGame } from './LiveScoreViewModel';
 import { useLoadRequest } from './useLoadRequest';
@@ -106,5 +108,38 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
     [overview, isLive, boxScore]
   );
 
-  return { loading, error, game, boxScore, overviewSection, isLive, score, periodLabel, retry, refreshing, refreshError, refresh };
+  const walkover = game ? isWalkover(game) : false;
+
+  // How the teams compare, from the box score's totals, live ones included.
+  const comparison = useMemo(
+    () => (overview && boxScore && !walkover ? teamComparison(overview.sportSlug, boxScore.home.totals, boxScore.away.totals) : null),
+    [overview, boxScore, walkover]
+  );
+
+  // The game info and the officials: every game has them, scheduled ones too.
+  const details = useMemo(() => (game ? gameDetails(game) : null), [game]);
+
+  // A game with a box score splits into a summary and a statistics tab, a
+  // live one from its first statistics. One still to be played, or a
+  // walkover, shows its summary on its own under the score card, as the
+  // public game page does.
+  const hasTabs = Boolean(boxScore) && !walkover;
+
+  return {
+    loading,
+    error,
+    game,
+    boxScore,
+    overviewSection,
+    comparison,
+    details,
+    hasTabs,
+    isLive,
+    score,
+    periodLabel,
+    retry,
+    refreshing,
+    refreshError,
+    refresh,
+  };
 };

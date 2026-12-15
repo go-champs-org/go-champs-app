@@ -107,6 +107,36 @@ describe('useGameDetailViewModel', () => {
     expect(result.current.overviewSection).toBeNull();
   });
 
+  it('splits a game with a box score into tabs, with its comparison and details', async () => {
+    getOverview.mockResolvedValue(overview({ number: '41', officials: [{ id: 'o1', official_id: 'x', role: 'scorer', official: { id: 'x', name: 'Ana' } }] }));
+    const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasTabs).toBe(true);
+    expect(result.current.comparison?.[0]).toMatchObject({ stat: 'points', home: 11, away: 4 });
+    expect(result.current.details?.info.find((item) => item.key === 'number')?.value).toBe('41');
+    expect(result.current.details?.officials).toEqual([{ id: 'o1', name: 'Ana', role: 'Apontador' }]);
+  });
+
+  it('keeps a walkover out of tabs and without a comparison', async () => {
+    getOverview.mockResolvedValue(overview({ result_type: 'home_team_walkover' }));
+    const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasTabs).toBe(false);
+    expect(result.current.comparison).toBeNull();
+    expect(result.current.details).not.toBeNull();
+  });
+
+  it('gives a game still to be played its details without tabs', async () => {
+    getOverview.mockResolvedValue(overview({ is_finished: false, live_state: 'not_started', home_score: 0, away_score: 0 }, { boxScore: null }));
+    const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasTabs).toBe(false);
+    expect(result.current.comparison).toBeNull();
+    expect(result.current.details?.info.map((item) => item.label)).toEqual([
+      'Cidade', 'Local', 'Quadra', 'Número do jogo', 'Data e hora', 'Início', 'Término',
+    ]);
+  });
+
   it('shows no score for a game still to be played', async () => {
     getOverview.mockResolvedValue(overview({ is_finished: false, live_state: 'not_started', home_score: 0, away_score: 0 }, { boxScore: null }));
     const { result } = renderHook(() => useGameDetailViewModel('game-1'));

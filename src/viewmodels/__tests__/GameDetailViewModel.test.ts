@@ -282,6 +282,19 @@ describe('useGameDetailViewModel', () => {
       expect(result.current.boxScore?.home.totals).toMatchObject({ points: '21' });
     });
 
+    it('fills the summary tab live off the Read Plane: leaders and comparison, no period scores yet', async () => {
+      getOverview.mockResolvedValue(playOverview());
+      getReadPlane.mockResolvedValue({ status: 'updated', game: projection(), etag: null });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.score).toEqual({ homeScore: 21, awayScore: 19 }));
+      expect(result.current.hasTabs).toBe(true);
+      expect(result.current.leaders?.[0].home).toMatchObject({ value: 15 });
+      expect(result.current.leaders?.[0].home.players.map((player) => player.playerId)).toEqual(['a1']);
+      expect(result.current.comparison?.[0]).toMatchObject({ stat: 'points', home: 21, away: 19 });
+      expect(result.current.overviewSection).toBeNull();
+      expect(result.current.details).not.toBeNull();
+    });
+
     it('shows the time alone where the sport names no period', async () => {
       getOverview.mockResolvedValue(playOverview('basketball_3x3'));
       getReadPlane.mockResolvedValue({ status: 'updated', game: projection({ clock: { period: 1, remaining_ms: 312000, running: true } }), etag: null });

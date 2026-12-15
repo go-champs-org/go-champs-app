@@ -91,6 +91,54 @@ describe('useGameDetailViewModel', () => {
     expect(getLive).not.toHaveBeenCalled();
   });
 
+  it('opens a finished game with its score by period and highlights', async () => {
+    const periodScores = [{ period: 1, home: 5, away: 4 }, { period: 2, home: 5, away: 4 }, { period: 5, home: 0, away: 0 }];
+    getOverview.mockResolvedValue(overview({ period_scores: periodScores }, { regulationPeriods: 4 }));
+    const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.overviewSection?.periodTable.headers).toEqual(['1º', '2º', 'P1', 'T']);
+    expect(result.current.overviewSection?.highlights.map(({ stat, player }) => [stat, player.playerId])).toEqual([['points', 'a2']]);
+  });
+
+  it('opens a finished game without a score by period with neither', async () => {
+    getOverview.mockResolvedValue(overview({}, { regulationPeriods: 4 }));
+    const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.overviewSection).toBeNull();
+  });
+
+  it('splits a game with a box score into tabs, with its comparison and details', async () => {
+    getOverview.mockResolvedValue(overview({ number: '41', officials: [{ id: 'o1', official_id: 'x', role: 'scorer', official: { id: 'x', name: 'Ana' } }] }));
+    const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasTabs).toBe(true);
+    expect(result.current.comparison?.[0]).toMatchObject({ stat: 'points', home: 11, away: 4 });
+    expect(result.current.leaders?.[0].home.players.map((player) => player.playerId)).toEqual(['a2']);
+    expect(result.current.details?.info.find((item) => item.key === 'number')?.value).toBe('41');
+    expect(result.current.details?.officials).toEqual([{ id: 'o1', name: 'Ana', role: 'Apontador' }]);
+  });
+
+  it('keeps a walkover out of tabs and without a comparison', async () => {
+    getOverview.mockResolvedValue(overview({ result_type: 'home_team_walkover' }));
+    const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasTabs).toBe(false);
+    expect(result.current.comparison).toBeNull();
+    expect(result.current.leaders).toBeNull();
+    expect(result.current.details).not.toBeNull();
+  });
+
+  it('gives a game still to be played its details without tabs', async () => {
+    getOverview.mockResolvedValue(overview({ is_finished: false, live_state: 'not_started', home_score: 0, away_score: 0 }, { boxScore: null }));
+    const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.hasTabs).toBe(false);
+    expect(result.current.comparison).toBeNull();
+    expect(result.current.details?.info.map((item) => item.label)).toEqual([
+      'Cidade', 'Local', 'Quadra', 'Número do jogo', 'Data e hora', 'Início', 'Término',
+    ]);
+  });
+
   it('shows no score for a game still to be played', async () => {
     getOverview.mockResolvedValue(overview({ is_finished: false, live_state: 'not_started', home_score: 0, away_score: 0 }, { boxScore: null }));
     const { result } = renderHook(() => useGameDetailViewModel('game-1'));
@@ -232,6 +280,19 @@ describe('useGameDetailViewModel', () => {
       expect(columns).not.toContain('fouls_personal');
       expect(result.current.boxScore?.home.rows.map((item) => [item.playerId, item.photoUrl])).toEqual([['a1', 'photo-a1'], ['', '']]);
       expect(result.current.boxScore?.home.totals).toMatchObject({ points: '21' });
+    });
+
+    it('fills the summary tab live off the Read Plane: leaders and comparison, no period scores yet', async () => {
+      getOverview.mockResolvedValue(playOverview());
+      getReadPlane.mockResolvedValue({ status: 'updated', game: projection(), etag: null });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.score).toEqual({ homeScore: 21, awayScore: 19 }));
+      expect(result.current.hasTabs).toBe(true);
+      expect(result.current.leaders?.[0].home).toMatchObject({ value: 15 });
+      expect(result.current.leaders?.[0].home.players.map((player) => player.playerId)).toEqual(['a1']);
+      expect(result.current.comparison?.[0]).toMatchObject({ stat: 'points', home: 21, away: 19 });
+      expect(result.current.overviewSection).toBeNull();
+      expect(result.current.details).not.toBeNull();
     });
 
     it('shows the time alone where the sport names no period', async () => {

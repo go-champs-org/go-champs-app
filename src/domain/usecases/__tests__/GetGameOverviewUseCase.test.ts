@@ -105,6 +105,14 @@ describe('GetGameOverviewUseCase', () => {
     expect((await new GetGameOverviewUseCase(repository).execute('game-1')).recordingPlatform).toBe(expected);
   });
 
+  it("reads the tournament's regulation periods, four when it sets none", async () => {
+    const withPeriods = repositoryWith({
+      getTournamentHistory: jest.fn().mockResolvedValue(tournament({ scoreboard_setting: { live_site_update: 'full-live-update', periods: 2 } })),
+    });
+    expect((await new GetGameOverviewUseCase(withPeriods).execute('game-1')).regulationPeriods).toBe(2);
+    expect((await new GetGameOverviewUseCase(repositoryWith()).execute('game-1')).regulationPeriods).toBe(4);
+  });
+
   it('keeps the game when the tournament is unavailable', async () => {
     const repository = repositoryWith({ getTournamentHistory: jest.fn().mockRejectedValue(new Error('offline')) });
     const result = await new GetGameOverviewUseCase(repository).execute('game-1');

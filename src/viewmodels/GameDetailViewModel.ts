@@ -4,6 +4,10 @@ import { container } from '../di/container';
 import { BASKETBALL_5X5, pollsLiveBoxScore, rankRows, withLiveStats } from '../domain/usecases/shared/boxScore';
 import { isLiveGame, livePeriodLabel, LiveScore, showsScore } from '../domain/usecases/shared/liveScore';
 import { readPlaneClockLabel } from '../domain/usecases/shared/readPlane';
+import { gameDetails } from '../domain/usecases/shared/gameDetails';
+import { gameLeaders } from '../domain/usecases/shared/gameLeaders';
+import { gameOverviewSection, isWalkover } from '../domain/usecases/shared/gameOverviewSection';
+import { teamComparison } from '../domain/usecases/shared/teamComparison';
 import { GameBoxScore, GameOverview } from '../models/GameDetail';
 import { useLiveGame } from './LiveScoreViewModel';
 import { useLoadRequest } from './useLoadRequest';
@@ -90,5 +94,60 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   const readPlanePeriod = live ? readPlaneClockLabel(live, overview?.sportSlug) : null;
   const periodLabel = isLive ? (recordingPlatform === 'play' ? readPlanePeriod : scoreboardPeriod) : null;
 
-  return { loading, error, game, boxScore, isLive, score, periodLabel, retry, refreshing, refreshError, refresh };
+  // The score by period and the highlights, for a finished game that has both.
+  const overviewSection = useMemo(
+    () =>
+      overview
+        ? gameOverviewSection({
+            sportSlug: overview.sportSlug,
+            game: overview.game,
+            isLive,
+            boxScore,
+            regulationPeriods: overview.regulationPeriods,
+          })
+        : null,
+    [overview, isLive, boxScore]
+  );
+
+  const walkover = game ? isWalkover(game) : false;
+
+  // How the teams compare, from the box score's totals, live ones included.
+  const comparison = useMemo(
+    () => (overview && boxScore && !walkover ? teamComparison(overview.sportSlug, boxScore.home.totals, boxScore.away.totals) : null),
+    [overview, boxScore, walkover]
+  );
+
+  // Who led each team, from the same rows as the box score.
+  const leaders = useMemo(
+    () => (overview && boxScore && !walkover ? gameLeaders(overview.sportSlug, boxScore.home.rows, boxScore.away.rows) : null),
+    [overview, boxScore, walkover]
+  );
+
+  // The game info and the officials: every game has them, scheduled ones too.
+  const details = useMemo(() => (game ? gameDetails(game) : null), [game]);
+
+  // A game with a box score splits into a summary and a statistics tab, a
+  // live one from its first statistics. One still to be played, or a
+  // walkover, shows its summary on its own under the score card, as the
+  // public game page does.
+  const hasTabs = Boolean(boxScore) && !walkover;
+
+  return {
+    loading,
+    error,
+    game,
+    boxScore,
+    overviewSection,
+    leaders,
+    comparison,
+    details,
+    hasTabs,
+    isLive,
+    score,
+    periodLabel,
+    retry,
+    refreshing,
+    refreshError,
+    refresh,
+  };
 };

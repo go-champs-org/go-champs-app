@@ -20,6 +20,12 @@ import { LiveBadge } from '../components/competition/LiveBadge';
 import { PlayerAvatar } from '../components/competition/PlayerAvatar';
 import { TeamBadge } from '../components/competition/TeamBadge';
 import { YouTubePlayer } from '../components/video/YouTubePlayer';
+import { GameHighlightsCard } from '../components/game/GameHighlightsCard';
+import { OverviewTeam, PeriodScoresCard } from '../components/game/PeriodScoresCard';
+import { GameDetailsCards } from '../components/game/GameDetailsCards';
+import { GameTabId, GameTabs } from '../components/game/GameTabs';
+import { TeamComparisonCard } from '../components/game/TeamComparisonCard';
+import { GameLeadersCard } from '../components/game/GameLeadersCard';
 import { youtubeVideoId } from '../domain/usecases/shared/youtube';
 import { useGameDetailViewModel } from '../viewmodels/GameDetailViewModel';
 import {
@@ -50,10 +56,26 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
   const styles = useStyles();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { gameId, apiBaseUrl } = route.params;
-  const { loading, error, game, boxScore, isLive, score, periodLabel, retry, refreshing, refreshError, refresh } = useGameDetailViewModel(
-    gameId,
-    apiBaseUrl
-  );
+  const {
+    loading,
+    error,
+    game,
+    boxScore,
+    overviewSection,
+    leaders,
+    comparison,
+    details,
+    hasTabs,
+    isLive,
+    score,
+    periodLabel,
+    retry,
+    refreshing,
+    refreshError,
+    refresh,
+  } = useGameDetailViewModel(gameId, apiBaseUrl);
+  // The summary opens first, until a tap picks the statistics.
+  const [tab, setTab] = useState<GameTabId>('summary');
 
   const liveTournamentId = game?.phase?.tournament?.id ?? null;
   const liveGameId = game?.id;
@@ -105,6 +127,34 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
   const venue = [game.location, game.city].filter(Boolean).join(' — ') || 'Local a definir';
   const homeName = game.home_team?.name || game.home_placeholder || UNDECIDED;
   const awayName = game.away_team?.name || game.away_placeholder || UNDECIDED;
+  // Below the score card a side goes by its short name, as the game cards do.
+  const homeSide: OverviewTeam = { name: homeName, shortName: game.home_team?.tri_code || homeName, logoUrl: game.home_team?.logo_url };
+  const awaySide: OverviewTeam = { name: awayName, shortName: game.away_team?.tri_code || awayName, logoUrl: game.away_team?.logo_url };
+  // The video, then how the game went, then the game's own facts: in the
+  // summary tab, or on its own for a game with no statistics to put beside it.
+  const summary = (
+    <>
+      {videoId ? (
+        <View style={styles.video}>
+          <YouTubePlayer videoId={videoId} />
+        </View>
+      ) : null}
+      {overviewSection ? (
+        <>
+          <PeriodScoresCard table={overviewSection.periodTable} home={homeSide} away={awaySide} />
+          <GameHighlightsCard
+            highlights={overviewSection.highlights}
+            home={homeSide}
+            away={awaySide}
+            onPressAthlete={openAthlete}
+          />
+        </>
+      ) : null}
+      {leaders ? <GameLeadersCard leaders={leaders} home={homeSide} away={awaySide} onPressAthlete={openAthlete} /> : null}
+      {comparison ? <TeamComparisonCard rows={comparison} home={homeSide} away={awaySide} /> : null}
+      {details ? <GameDetailsCards details={details} /> : null}
+    </>
+  );
   // Only http(s) is safe to hand to the system browser.
   const assets = (game.assets || []).filter((asset) => /^https?:\/\//.test(asset.url));
 
@@ -175,13 +225,17 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
             </View>
           ) : null}
 
-          {videoId ? (
-            <View style={styles.video}>
-              <YouTubePlayer videoId={videoId} />
-            </View>
-          ) : null}
-
-          {boxScore ? <BoxScoreSection boxScore={boxScore} onPressAthlete={openAthlete} /> : null}
+          {hasTabs && boxScore ? (
+            <>
+              <GameTabs active={tab} onSelect={setTab} />
+              {tab === 'summary' ? summary : <BoxScoreSection boxScore={boxScore} onPressAthlete={openAthlete} />}
+            </>
+          ) : (
+            <>
+              {summary}
+              {boxScore ? <BoxScoreSection boxScore={boxScore} onPressAthlete={openAthlete} /> : null}
+            </>
+          )}
         </ScrollView>
       </ContentShell>
     </View>

@@ -802,6 +802,9 @@ const basketballTournament = (page: Page, scoreboardSetting: unknown = null) =>
     data: { ...historyPayload(1, [phases[0]]).data, sport_slug: 'basketball_5x5', scoreboard_setting: scoreboardSetting },
   }));
 
+// A game with a box score opens on its summary: the box score is a tab away.
+const boxScoreTab = (page: Page) => page.getByTestId('game-tab-box-score').filter({ visible: true });
+
 test('[gameDetail] abre detalhe do jogo com estatísticas', async ({ page }) => {
   await basketballTournament(page);
   await openTournament(page, 'Copa Classificação');
@@ -809,6 +812,7 @@ test('[gameDetail] abre detalhe do jogo com estatísticas', async ({ page }) => 
   await page.getByLabel('Data anterior').click();
   await page.getByLabel(/Abrir jogo/).first().click();
   await expect(page.getByText('Estatísticas', { exact: true })).toBeVisible();
+  await boxScoreTab(page).click();
   await expect(page.getByText('Ana Silva')).toBeVisible();
   await expect(page.getByText('34:30')).toBeVisible();
   await expect(page.getByText('Totais').first()).toBeVisible();
@@ -919,6 +923,7 @@ test('[athleteFromBoxScore] abre o atleta pelo box score do jogo', async ({ page
   await gamesTab(page).click();
   await page.getByLabel('Data anterior').click();
   await page.getByLabel(/Abrir jogo/).first().click();
+  await boxScoreTab(page).click();
   await athleteLink(page, 'Ana Silva').click();
 
   await expect(athleteBanner(page)).toContainText('Ana Silva');
@@ -1052,6 +1057,7 @@ test('[liveGameDetail] acompanha jogo ao vivo com período e estatísticas do sc
   await expect(page.getByText('2º quarto · 07:32')).toBeVisible();
   await expect(page.getByLabel(/: 11$/)).toBeVisible();
   await expect(page.getByLabel(/: 5$/)).toBeVisible();
+  await boxScoreTab(page).click();
   await expect(page.getByText('Bia Costa')).toBeVisible();
   // Minutes played, read in the box score: the games list behind it shows kickoff times too.
   const boxScore = page.getByTestId('box-score-team');

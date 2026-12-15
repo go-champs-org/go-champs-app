@@ -53,7 +53,8 @@ const HighlightItem = ({ highlight, team, onPressAthlete }: ItemProps) => {
   const value = highlightValue(highlight);
   const content = (
     <>
-      <Text style={styles.kind} numberOfLines={1}>
+      {/* "Saldo em quadra" is wider than a third of a phone: it shrinks to fit. */}
+      <Text style={styles.kind} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {kind}
       </Text>
       <PlayerAvatar photoUrl={player.photoUrl} name={player.name} size={56} />
@@ -61,7 +62,7 @@ const HighlightItem = ({ highlight, team, onPressAthlete }: ItemProps) => {
         {player.name}
       </Text>
       <View style={styles.team}>
-        <TeamBadge logoUrl={team.logoUrl ?? null} name={team.shortName} size={16} />
+        <TeamBadge logoUrl={team.logoUrl ?? null} name={team.name} size={16} />
         <Text style={styles.teamName} numberOfLines={1}>
           {team.shortName}
         </Text>
@@ -113,7 +114,10 @@ const useStyles = makeStyles((theme) => ({
   },
   list: { flexDirection: 'row', gap: theme.spacing.sm },
   item: { flex: 1, minWidth: 0, alignItems: 'center', gap: theme.spacing.xs },
+  // A fixed height keeps the three columns level when one label shrinks.
   kind: {
+    height: 16,
+    alignSelf: 'stretch',
     color: theme.colors.mutedText,
     fontSize: theme.typography.caption,
     fontWeight: '800',

@@ -108,8 +108,8 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
   const homeName = game.home_team?.name || game.home_placeholder || UNDECIDED;
   const awayName = game.away_team?.name || game.away_placeholder || UNDECIDED;
   // Below the score card a side goes by its short name, as the game cards do.
-  const homeSide: OverviewTeam = { shortName: game.home_team?.tri_code || homeName, logoUrl: game.home_team?.logo_url };
-  const awaySide: OverviewTeam = { shortName: game.away_team?.tri_code || awayName, logoUrl: game.away_team?.logo_url };
+  const homeSide: OverviewTeam = { name: homeName, shortName: game.home_team?.tri_code || homeName, logoUrl: game.home_team?.logo_url };
+  const awaySide: OverviewTeam = { name: awayName, shortName: game.away_team?.tri_code || awayName, logoUrl: game.away_team?.logo_url };
   // Only http(s) is safe to hand to the system browser.
   const assets = (game.assets || []).filter((asset) => /^https?:\/\//.test(asset.url));
 

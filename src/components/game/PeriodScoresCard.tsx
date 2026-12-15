@@ -4,7 +4,9 @@ import { TeamBadge } from '../competition/TeamBadge';
 import { makeStyles } from '../../theme/theme';
 import { PeriodScoreSide, PeriodScoreTable } from '../../domain/usecases/shared/periodScores';
 
-export type OverviewTeam = { shortName: string; logoUrl: string | null | undefined };
+// The short name labels the side; the full name gives a badge without a
+// logo its initials.
+export type OverviewTeam = { name: string; shortName: string; logoUrl: string | null | undefined };
 
 type Props = {
   table: PeriodScoreTable;
@@ -13,12 +15,13 @@ type Props = {
 };
 
 const ROW_HEIGHT = 40;
-const CELL_WIDTH = 44;
-const TEAM_WIDTH = 112;
+const CELL_WIDTH = 38;
+const TEAM_WIDTH = 92;
 
 // The game's score period by period, overtimes after the regulation periods,
-// then the total. Every period keeps a readable width, so a game with several
-// overtimes scrolls sideways with the team column pinned at the left.
+// then the total. The columns share the card's width; every period keeps a
+// readable width, so a game with several overtimes scrolls sideways with the
+// team column pinned at the left.
 export const PeriodScoresCard = ({ table, home, away }: Props) => {
   const styles = useStyles();
   const sides: [OverviewTeam, PeriodScoreSide][] = [
@@ -34,15 +37,20 @@ export const PeriodScoresCard = ({ table, home, away }: Props) => {
           <View style={styles.headerRow} />
           {sides.map(([team], index) => (
             <View key={index} style={[styles.row, styles.teamCell]}>
-              <TeamBadge logoUrl={team.logoUrl ?? null} name={team.shortName} size={20} />
+              <TeamBadge logoUrl={team.logoUrl ?? null} name={team.name} size={20} />
               <Text style={styles.teamName} numberOfLines={1}>
                 {team.shortName}
               </Text>
             </View>
           ))}
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} testID="period-scores-scroll">
-          <View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          testID="period-scores-scroll"
+        >
+          <View style={styles.columns}>
             <View style={styles.headerRow}>
               {table.headers.map((header) => (
                 <Text key={header} style={[styles.cell, styles.headerCell]}>
@@ -88,6 +96,8 @@ const useStyles = makeStyles((theme) => ({
     fontWeight: '700',
   },
   table: { flexDirection: 'row' },
+  scrollContent: { flexGrow: 1 },
+  columns: { flex: 1 },
   headerRow: { height: 28, flexDirection: 'row', alignItems: 'center' },
   row: {
     height: ROW_HEIGHT,
@@ -104,7 +114,8 @@ const useStyles = makeStyles((theme) => ({
     fontWeight: '700',
   },
   cell: {
-    width: CELL_WIDTH,
+    flex: 1,
+    minWidth: CELL_WIDTH,
     textAlign: 'center',
     color: theme.colors.mutedText,
     fontSize: theme.typography.bodySmall,

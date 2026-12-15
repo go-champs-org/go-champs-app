@@ -4,6 +4,7 @@ import { container } from '../di/container';
 import { BASKETBALL_5X5, pollsLiveBoxScore, rankRows, withLiveStats } from '../domain/usecases/shared/boxScore';
 import { isLiveGame, livePeriodLabel, LiveScore, showsScore } from '../domain/usecases/shared/liveScore';
 import { readPlaneClockLabel } from '../domain/usecases/shared/readPlane';
+import { gameOverviewSection } from '../domain/usecases/shared/gameOverviewSection';
 import { GameBoxScore, GameOverview } from '../models/GameDetail';
 import { useLiveGame } from './LiveScoreViewModel';
 import { useLoadRequest } from './useLoadRequest';
@@ -90,5 +91,20 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   const readPlanePeriod = live ? readPlaneClockLabel(live, overview?.sportSlug) : null;
   const periodLabel = isLive ? (recordingPlatform === 'play' ? readPlanePeriod : scoreboardPeriod) : null;
 
-  return { loading, error, game, boxScore, isLive, score, periodLabel, retry, refreshing, refreshError, refresh };
+  // The score by period and the highlights, for a finished game that has both.
+  const overviewSection = useMemo(
+    () =>
+      overview
+        ? gameOverviewSection({
+            sportSlug: overview.sportSlug,
+            game: overview.game,
+            isLive,
+            boxScore,
+            regulationPeriods: overview.regulationPeriods,
+          })
+        : null,
+    [overview, isLive, boxScore]
+  );
+
+  return { loading, error, game, boxScore, overviewSection, isLive, score, periodLabel, retry, refreshing, refreshError, refresh };
 };

@@ -4,6 +4,7 @@ import { TournamentRepository } from '../repositories/TournamentRepository';
 import { buildBoxScoreTeam, playersById } from '../../data/mappers/BoxScoreMapper';
 import { boxScoreColumns, boxScoreRanking, shouldShowBoxScore } from './shared/boxScore';
 import { recordingPlatformOf } from './shared/readPlane';
+import { regulationPeriodsOf } from './shared/periodScores';
 
 // The tournament names the sport, the box score's columns, the athletes and
 // whether the game goes live; the logs fill the box score in. Each is a
@@ -34,6 +35,7 @@ export class GetGameOverviewUseCase {
       sportSlug,
       liveSiteUpdate,
       recordingPlatform: recordingPlatformOf(tournament?.scoreboard_setting),
+      regulationPeriods: regulationPeriodsOf(tournament?.scoreboard_setting?.periods),
       boxScore: visible
         ? {
             columns,

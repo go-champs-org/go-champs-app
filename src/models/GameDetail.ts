@@ -55,6 +55,14 @@ export type GameDetailTournament = {
   } | null;
 };
 
+// One period's points, as the API serves `period_scores` (GC-471). Overtimes
+// follow the regulation periods.
+export type PeriodScore = {
+  period: number;
+  home: number;
+  away: number;
+};
+
 export type GameDetail = Omit<Game, 'home_team' | 'away_team' | 'referee' | 'attendance'> & {
   city: string | null;
   court: string | null;
@@ -63,6 +71,9 @@ export type GameDetail = Omit<Game, 'home_team' | 'away_team' | 'referee' | 'att
   assets: GameAsset[];
   officials: GameOfficial[];
   web_url: string | null;
+  // Null, or empty, when the game has no score by period: one recorded on the
+  // scoreboard, a result typed in, or a Play game sealed before periods.
+  period_scores?: PeriodScore[] | null;
   home_team: GameDetailTeam | null;
   away_team: GameDetailTeam | null;
   phase?: {
@@ -149,4 +160,6 @@ export type GameOverview = {
   recordingPlatform: RecordingPlatform;
   // Null when the page has no box score section at all.
   boxScore: GameBoxScore | null;
+  // The tournament's regulation periods: any period after them is an overtime.
+  regulationPeriods: number;
 };

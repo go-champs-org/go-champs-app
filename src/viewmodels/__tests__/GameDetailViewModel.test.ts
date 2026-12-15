@@ -91,6 +91,22 @@ describe('useGameDetailViewModel', () => {
     expect(getLive).not.toHaveBeenCalled();
   });
 
+  it('opens a finished game with its score by period and highlights', async () => {
+    const periodScores = [{ period: 1, home: 5, away: 4 }, { period: 2, home: 5, away: 4 }, { period: 5, home: 0, away: 0 }];
+    getOverview.mockResolvedValue(overview({ period_scores: periodScores }, { regulationPeriods: 4 }));
+    const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.overviewSection?.periodTable.headers).toEqual(['1º', '2º', 'P1', 'T']);
+    expect(result.current.overviewSection?.highlights.map(({ stat, player }) => [stat, player.playerId])).toEqual([['points', 'a2']]);
+  });
+
+  it('opens a finished game without a score by period with neither', async () => {
+    getOverview.mockResolvedValue(overview({}, { regulationPeriods: 4 }));
+    const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.overviewSection).toBeNull();
+  });
+
   it('shows no score for a game still to be played', async () => {
     getOverview.mockResolvedValue(overview({ is_finished: false, live_state: 'not_started', home_score: 0, away_score: 0 }, { boxScore: null }));
     const { result } = renderHook(() => useGameDetailViewModel('game-1'));

@@ -30,6 +30,9 @@ export interface ScoreboardSetting {
   // Which client records the tournament's games (GC-394): `scoreboard` or
   // `play`. The API defaults it to `scoreboard`.
   recording_platform?: string | null;
+  // Regulation periods; any period after them is an overtime. The API
+  // defaults it to 4.
+  periods?: number | null;
 }
 
 export interface Organization {

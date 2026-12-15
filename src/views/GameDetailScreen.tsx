@@ -20,6 +20,8 @@ import { LiveBadge } from '../components/competition/LiveBadge';
 import { PlayerAvatar } from '../components/competition/PlayerAvatar';
 import { TeamBadge } from '../components/competition/TeamBadge';
 import { YouTubePlayer } from '../components/video/YouTubePlayer';
+import { GameHighlightsCard } from '../components/game/GameHighlightsCard';
+import { OverviewTeam, PeriodScoresCard } from '../components/game/PeriodScoresCard';
 import { youtubeVideoId } from '../domain/usecases/shared/youtube';
 import { useGameDetailViewModel } from '../viewmodels/GameDetailViewModel';
 import {
@@ -50,7 +52,7 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
   const styles = useStyles();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { gameId, apiBaseUrl } = route.params;
-  const { loading, error, game, boxScore, isLive, score, periodLabel, retry, refreshing, refreshError, refresh } = useGameDetailViewModel(
+  const { loading, error, game, boxScore, overviewSection, isLive, score, periodLabel, retry, refreshing, refreshError, refresh } = useGameDetailViewModel(
     gameId,
     apiBaseUrl
   );
@@ -105,6 +107,9 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
   const venue = [game.location, game.city].filter(Boolean).join(' — ') || 'Local a definir';
   const homeName = game.home_team?.name || game.home_placeholder || UNDECIDED;
   const awayName = game.away_team?.name || game.away_placeholder || UNDECIDED;
+  // Below the score card a side goes by its short name, as the game cards do.
+  const homeSide: OverviewTeam = { shortName: game.home_team?.tri_code || homeName, logoUrl: game.home_team?.logo_url };
+  const awaySide: OverviewTeam = { shortName: game.away_team?.tri_code || awayName, logoUrl: game.away_team?.logo_url };
   // Only http(s) is safe to hand to the system browser.
   const assets = (game.assets || []).filter((asset) => /^https?:\/\//.test(asset.url));
 
@@ -156,6 +161,18 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
 
             {game.info ? <Text style={styles.info}>{game.info}</Text> : null}
           </View>
+
+          {overviewSection ? (
+            <>
+              <PeriodScoresCard table={overviewSection.periodTable} home={homeSide} away={awaySide} />
+              <GameHighlightsCard
+                highlights={overviewSection.highlights}
+                home={homeSide}
+                away={awaySide}
+                onPressAthlete={openAthlete}
+              />
+            </>
+          ) : null}
 
           {/* The game's PDFs share one full-width line under the score. */}
           {assets.length ? (

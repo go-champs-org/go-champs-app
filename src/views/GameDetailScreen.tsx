@@ -25,6 +25,7 @@ import { OverviewTeam, PeriodScoresCard } from '../components/game/PeriodScoresC
 import { GameDetailsCards } from '../components/game/GameDetailsCards';
 import { GameTabId, GameTabs } from '../components/game/GameTabs';
 import { TeamComparisonCard } from '../components/game/TeamComparisonCard';
+import { GameLeadersCard } from '../components/game/GameLeadersCard';
 import { youtubeVideoId } from '../domain/usecases/shared/youtube';
 import { useGameDetailViewModel } from '../viewmodels/GameDetailViewModel';
 import {
@@ -61,6 +62,7 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
     game,
     boxScore,
     overviewSection,
+    leaders,
     comparison,
     details,
     hasTabs,
@@ -148,6 +150,7 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
           />
         </>
       ) : null}
+      {leaders ? <GameLeadersCard leaders={leaders} home={homeSide} away={awaySide} onPressAthlete={openAthlete} /> : null}
       {comparison ? <TeamComparisonCard rows={comparison} home={homeSide} away={awaySide} /> : null}
       {details ? <GameDetailsCards details={details} /> : null}
     </>

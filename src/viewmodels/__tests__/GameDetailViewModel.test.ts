@@ -113,6 +113,7 @@ describe('useGameDetailViewModel', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.hasTabs).toBe(true);
     expect(result.current.comparison?.[0]).toMatchObject({ stat: 'points', home: 11, away: 4 });
+    expect(result.current.leaders?.[0].home.players.map((player) => player.playerId)).toEqual(['a2']);
     expect(result.current.details?.info.find((item) => item.key === 'number')?.value).toBe('41');
     expect(result.current.details?.officials).toEqual([{ id: 'o1', name: 'Ana', role: 'Apontador' }]);
   });
@@ -123,6 +124,7 @@ describe('useGameDetailViewModel', () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.hasTabs).toBe(false);
     expect(result.current.comparison).toBeNull();
+    expect(result.current.leaders).toBeNull();
     expect(result.current.details).not.toBeNull();
   });
 

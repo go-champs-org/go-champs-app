@@ -5,6 +5,7 @@ import { BASKETBALL_5X5, pollsLiveBoxScore, rankRows, withLiveStats } from '../d
 import { isLiveGame, livePeriodLabel, LiveScore, showsScore } from '../domain/usecases/shared/liveScore';
 import { readPlaneClockLabel } from '../domain/usecases/shared/readPlane';
 import { gameDetails } from '../domain/usecases/shared/gameDetails';
+import { gameLeaders } from '../domain/usecases/shared/gameLeaders';
 import { gameOverviewSection, isWalkover } from '../domain/usecases/shared/gameOverviewSection';
 import { teamComparison } from '../domain/usecases/shared/teamComparison';
 import { GameBoxScore, GameOverview } from '../models/GameDetail';
@@ -116,6 +117,12 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
     [overview, boxScore, walkover]
   );
 
+  // Who led each team, from the same rows as the box score.
+  const leaders = useMemo(
+    () => (overview && boxScore && !walkover ? gameLeaders(overview.sportSlug, boxScore.home.rows, boxScore.away.rows) : null),
+    [overview, boxScore, walkover]
+  );
+
   // The game info and the officials: every game has them, scheduled ones too.
   const details = useMemo(() => (game ? gameDetails(game) : null), [game]);
 
@@ -131,6 +138,7 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
     game,
     boxScore,
     overviewSection,
+    leaders,
     comparison,
     details,
     hasTabs,

@@ -29,8 +29,32 @@ export const readPlaneBaseUrlFor = (apiBaseUrl?: string): string | null => {
   return null;
 };
 
+// The game's path on a Read Plane, without the key: what a feed is known by.
 export const readPlaneGameUrl = (baseUrl: string, gameId: string): string =>
   `${baseUrl.replace(/\/$/, '')}/v1/games/${gameId}`;
+
+// The app's key for a Read Plane deployment: staging's for staging, the
+// production one for any other. Empty when the build carries none.
+export const readPlaneKeyFor = (baseUrl: string): string =>
+  baseUrl.startsWith(API_CONFIG.stagingReadPlaneBaseUrl) ? API_CONFIG.stagingReadPlaneKey : API_CONFIG.readPlaneKey;
+
+// A poll carries the key in the query string, so it is part of what the
+// Read Plane's cache is keyed by (Read contract, Client keys).
+export const readPlaneKeyedGameUrl = (baseUrl: string, gameId: string, key: string = readPlaneKeyFor(baseUrl)): string => {
+  const url = readPlaneGameUrl(baseUrl, gameId);
+  return key ? `${url}?key=${encodeURIComponent(key)}` : url;
+};
+
+// The live socket (GC-487): the same host over WebSocket, https as wss.
+export const READ_PLANE_LIVE_PROTOCOL = 'gochamps-live';
+
+export const readPlaneLiveUrl = (baseUrl: string, gameId: string): string =>
+  `${readPlaneGameUrl(baseUrl, gameId).replace(/^http/, 'ws')}/live`;
+
+// The key travels as a second subprotocol, as the web's does; the server names
+// only gochamps-live back.
+export const readPlaneLiveProtocols = (key: string): string[] =>
+  key ? [READ_PLANE_LIVE_PROTOCOL, `key.${key}`] : [READ_PLANE_LIVE_PROTOCOL];
 
 // `finished` is the sealed record: nothing in the log moves after it.
 // `under_review` still takes corrections, so it keeps polling.

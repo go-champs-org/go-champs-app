@@ -61,4 +61,23 @@ export type ReadPlaneGameResponse = {
   // Null on a game pinned to a manifest that records no clock.
   clock: ReadPlaneClock | null;
   box_score: ReadPlaneBoxScore;
+  // The play-by-play, in the game's order: only from the live socket, which
+  // folds it as the game goes (readPlaneLive.ts). Absent on a poll.
+  plays?: ReadPlanePlay[];
+};
+
+// One play, in the shape the sealed bundle writes pbp/full.json with (Read
+// contract, GET /v1/games/:game_id/live).
+export type ReadPlanePlay = {
+  operation_id: string;
+  type: string;
+  occurred_at: string;
+  // Null for a play recorded before anybody started the clock.
+  game_time: { period: number; remaining_ms: number } | null;
+  team_id: string | null;
+  player_id: string | null;
+  stat_key: string | null;
+  // Decimal strings, as every counter.
+  points: string;
+  score: Record<ReadPlaneSide, string>;
 };

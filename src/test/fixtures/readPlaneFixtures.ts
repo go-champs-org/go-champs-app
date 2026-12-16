@@ -1,4 +1,4 @@
-import { ReadPlaneBoxScorePlayer, ReadPlaneGameResponse } from '../../models/ReadPlaneGame';
+import { ReadPlaneBoxScorePlayer, ReadPlaneGameResponse, ReadPlanePlay } from '../../models/ReadPlaneGame';
 
 export const readPlanePlayer = (overrides: Partial<ReadPlaneBoxScorePlayer> = {}): ReadPlaneBoxScorePlayer => ({
   player_id: 'log-1',
@@ -27,5 +27,19 @@ export const readPlaneGame = (overrides: Partial<ReadPlaneGameResponse> = {}): R
   },
   clock: { period: 1, remaining_ms: 312000, running: true, state: 'live' },
   box_score: { team_columns: [], player_columns: [], teams: [], players: [] },
+  ...overrides,
+});
+
+// One play as the live socket sends it: Ana's basket, 2 x 0, early in the first.
+export const readPlanePlay = (overrides: Partial<ReadPlanePlay> = {}): ReadPlanePlay => ({
+  operation_id: 'op-1',
+  type: 'two_point_field_goals_made',
+  occurred_at: '2026-09-02T18:00:10.000Z',
+  game_time: { period: 1, remaining_ms: 582000 },
+  team_id: 'team-home',
+  player_id: 'log-1',
+  stat_key: 'two_point_field_goals_made',
+  points: '2',
+  score: { home: '2', away: '0' },
   ...overrides,
 });

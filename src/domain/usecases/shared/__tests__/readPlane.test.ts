@@ -1,3 +1,4 @@
+import { API_CONFIG } from '../../../../core/config/apiConfig';
 import { readPlaneGame } from '../../../../test/fixtures/readPlaneFixtures';
 import {
   formatRemainingMs,
@@ -8,6 +9,10 @@ import {
   readPlaneClockLabel,
   readPlaneGameEnded,
   readPlaneGameUrl,
+  readPlaneKeyedGameUrl,
+  readPlaneKeyFor,
+  readPlaneLiveProtocols,
+  readPlaneLiveUrl,
   readPlaneScore,
   recordingPlatformOf,
   toReadPlaneLiveUpdate,
@@ -116,5 +121,38 @@ describe('readPlane', () => {
     [{ period: null, timeLeft: null }, null],
   ])("reads the clock %o in a card's footer as %s", (update, expected) => {
     expect(readPlaneCardClockLabel(update)).toBe(expected);
+  });
+
+  describe('client key (GC-486, GC-488)', () => {
+    beforeEach(() => {
+      jest.replaceProperty(API_CONFIG, 'readPlaneKey', 'gck_prod');
+      jest.replaceProperty(API_CONFIG, 'stagingReadPlaneKey', 'gck_staging');
+    });
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it("picks each deployment's own key", () => {
+      expect(readPlaneKeyFor('https://play-read.go-champs.com')).toBe('gck_prod');
+      expect(readPlaneKeyFor('https://play-read-staging.go-champs.com')).toBe('gck_staging');
+    });
+
+    it('carries the key in the query string of a poll, and nothing without one', () => {
+      expect(readPlaneKeyedGameUrl('https://play-read.go-champs.com/', 'game-1')).toBe(
+        'https://play-read.go-champs.com/v1/games/game-1?key=gck_prod'
+      );
+      expect(readPlaneKeyedGameUrl('https://play-read.go-champs.com', 'game-1', 'a+b')).toBe(
+        'https://play-read.go-champs.com/v1/games/game-1?key=a%2Bb'
+      );
+      expect(readPlaneKeyedGameUrl('https://play-read.go-champs.com', 'game-1', '')).toBe(
+        'https://play-read.go-champs.com/v1/games/game-1'
+      );
+    });
+
+    it('opens the live socket on the same host, the key as a subprotocol', () => {
+      expect(readPlaneLiveUrl('https://play-read.go-champs.com', 'game-1')).toBe('wss://play-read.go-champs.com/v1/games/game-1/live');
+      expect(readPlaneLiveUrl('http://localhost:8787', 'game-1')).toBe('ws://localhost:8787/v1/games/game-1/live');
+      expect(readPlaneLiveProtocols('gck_prod')).toEqual(['gochamps-live', 'key.gck_prod']);
+      expect(readPlaneLiveProtocols('')).toEqual(['gochamps-live']);
+    });
   });
 });

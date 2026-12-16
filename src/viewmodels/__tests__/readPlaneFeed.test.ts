@@ -1,6 +1,7 @@
 import { AppState, AppStateStatus } from 'react-native';
 import { container } from '../../di/container';
-import { readPlaneGame } from '../../test/fixtures/readPlaneFixtures';
+import { API_CONFIG } from '../../core/config/apiConfig';
+import { readPlaneGame, readPlanePlay } from '../../test/fixtures/readPlaneFixtures';
 import { resetReadPlaneFeeds, subscribeReadPlaneGame } from '../readPlaneFeed';
 
 jest.mock('../../di/container', () => ({ container: { getReadPlaneGame: { execute: jest.fn() } } }));
@@ -173,5 +174,240 @@ describe('readPlaneFeed', () => {
     await settle();
     expect(execute).toHaveBeenCalledTimes(2);
     expect(execute).toHaveBeenCalledWith(BASE, 'game-2', null);
+  });
+});
+
+// A WebSocket the test drives: what the feed opened it with, and the events
+// the Read Plane would send.
+class FakeSocket {
+  static opened: FakeSocket[] = [];
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
+  closedWith: number | null = null;
+
+  constructor(
+    readonly url: string,
+    readonly protocols: string[]
+  ) {
+    FakeSocket.opened.push(this);
+  }
+
+  open() {
+    this.onopen?.();
+  }
+
+  send(message: object) {
+    this.onmessage?.({ data: JSON.stringify(message) });
+  }
+
+  // The app closing it: the runtime reports it back.
+  close(code: number) {
+    this.closedWith = code;
+    this.onclose?.({ code });
+  }
+
+  // The server or the network closing it.
+  drop(code = 1006) {
+    this.onclose?.({ code });
+  }
+}
+
+const latestSocket = () => FakeSocket.opened[FakeSocket.opened.length - 1];
+
+const snapshot = (seq: number, overrides = {}) => ({
+  type: 'snapshot',
+  ...readPlaneGame({ last_applied_stream_seq: seq }),
+  recorder_presence: 'connected',
+  plays: [readPlanePlay()],
+  ...overrides,
+});
+
+const stateMessage = (seq: number, base: number, upsert = [] as unknown[], overrides = {}) => ({
+  type: 'state',
+  ...readPlaneGame({ last_applied_stream_seq: seq }),
+  recorder_presence: 'connected',
+  plays_delta: { base_seq: base, upsert, remove: [] },
+  ...overrides,
+});
+
+describe('readPlaneFeed live socket', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    execute.mockReset();
+    execute.mockResolvedValue(updated());
+    FakeSocket.opened = [];
+    appStateHandlers = [];
+    Object.defineProperty(globalThis, 'WebSocket', { value: FakeSocket, writable: true, configurable: true });
+    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true });
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      appStateHandlers.push(handler as (state: AppStateStatus) => void);
+      return { remove: () => { appStateHandlers = appStateHandlers.filter((entry) => entry !== handler); } };
+    });
+  });
+
+  afterEach(() => {
+    resetReadPlaneFeeds();
+    Object.defineProperty(globalThis, 'WebSocket', { value: undefined, writable: true, configurable: true });
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('opens the socket with the key as a subprotocol instead of polling', async () => {
+    jest.replaceProperty(API_CONFIG, 'readPlaneKey', 'gck_app');
+    subscribeReadPlaneGame(BASE, 'game-1', jest.fn());
+    await advance(10000);
+    expect(execute).not.toHaveBeenCalled();
+    expect(FakeSocket.opened).toHaveLength(1);
+    expect(latestSocket().url).toBe('wss://play-read.go-champs.com/v1/games/game-1/live');
+    expect(latestSocket().protocols).toEqual(['gochamps-live', 'key.gck_app']);
+  });
+
+  it('shares one socket between every subscriber and applies the play-by-play difference', async () => {
+    const card = jest.fn();
+    const detail = jest.fn();
+    subscribeReadPlaneGame(BASE, 'game-1', card);
+    subscribeReadPlaneGame(BASE, 'game-1', detail);
+    expect(FakeSocket.opened).toHaveLength(1);
+    latestSocket().open();
+    latestSocket().send(snapshot(10));
+    latestSocket().send(stateMessage(11, 10, [readPlanePlay({ operation_id: 'op-2' })]));
+    expect(detail).toHaveBeenLastCalledWith(expect.objectContaining({ last_applied_stream_seq: 11 }));
+    expect(detail.mock.calls[1][0].plays.map((play: { operation_id: string }) => play.operation_id)).toEqual(['op-1', 'op-2']);
+    expect(card).toHaveBeenCalledTimes(2);
+  });
+
+  it('hands a late subscriber the last game at once', async () => {
+    subscribeReadPlaneGame(BASE, 'game-1', jest.fn());
+    latestSocket().send(snapshot(10));
+    const late = jest.fn();
+    subscribeReadPlaneGame(BASE, 'game-1', late);
+    expect(late).toHaveBeenCalledWith(expect.objectContaining({ plays: [expect.objectContaining({ operation_id: 'op-1' })] }));
+  });
+
+  it('reconnects on a gap for a snapshot, keeping what is on screen', async () => {
+    const listener = jest.fn();
+    subscribeReadPlaneGame(BASE, 'game-1', listener);
+    const first = latestSocket();
+    first.open();
+    first.send(snapshot(10));
+    first.send(stateMessage(13, 12));
+    expect(first.closedWith).toBe(1000);
+    expect(listener).toHaveBeenCalledTimes(1);
+    await advance(1000);
+    expect(FakeSocket.opened).toHaveLength(2);
+  });
+
+  it('backs off from 1 s to 15 s between reconnects and starts over once a message lands', async () => {
+    subscribeReadPlaneGame(BASE, 'game-1', jest.fn());
+    const delays: number[] = [];
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      latestSocket().open();
+      latestSocket().drop();
+      const before = FakeSocket.opened.length;
+      let waited = 0;
+      while (FakeSocket.opened.length === before) {
+        await advance(500);
+        waited += 500;
+      }
+      delays.push(waited);
+    }
+    expect(delays).toEqual([1000, 2000, 4000, 8000, 15000, 15000]);
+    latestSocket().open();
+    latestSocket().send(snapshot(10));
+    latestSocket().drop();
+    await advance(1000);
+    expect(FakeSocket.opened).toHaveLength(8);
+  });
+
+  it.each([4401, 4429])('falls back to the poll for good when refused with %i', async (code) => {
+    const listener = jest.fn();
+    subscribeReadPlaneGame(BASE, 'game-1', listener);
+    latestSocket().open();
+    latestSocket().drop(code);
+    await settle();
+    expect(execute).toHaveBeenCalledTimes(1);
+    await advance(5000);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(FakeSocket.opened).toHaveLength(1);
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it('falls back to the poll after three sockets in a row that never open', async () => {
+    subscribeReadPlaneGame(BASE, 'game-1', jest.fn());
+    latestSocket().drop();
+    await advance(1000);
+    latestSocket().drop();
+    await advance(2000);
+    expect(execute).not.toHaveBeenCalled();
+    latestSocket().drop();
+    await settle();
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(FakeSocket.opened).toHaveLength(3);
+  });
+
+  it('closes in the background and opens again in front', async () => {
+    subscribeReadPlaneGame(BASE, 'game-1', jest.fn());
+    const first = latestSocket();
+    first.open();
+    await setAppState('background');
+    expect(first.closedWith).toBe(1000);
+    await advance(30000);
+    expect(FakeSocket.opened).toHaveLength(1);
+    await setAppState('active');
+    expect(FakeSocket.opened).toHaveLength(2);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('opens no socket for a feed started in the background until the app comes back', async () => {
+    Object.defineProperty(AppState, 'currentState', { value: 'background', configurable: true });
+    subscribeReadPlaneGame(BASE, 'game-1', jest.fn());
+    expect(FakeSocket.opened).toHaveLength(0);
+    await setAppState('active');
+    expect(FakeSocket.opened).toHaveLength(1);
+  });
+
+  it('closes for good once the game is finished', async () => {
+    const listener = jest.fn();
+    subscribeReadPlaneGame(BASE, 'game-1', listener);
+    const socket = latestSocket();
+    socket.open();
+    socket.send(snapshot(10, { game_status: 'finished' }));
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ game_status: 'finished' }));
+    expect(socket.closedWith).toBe(1000);
+    await advance(30000);
+    expect(FakeSocket.opened).toHaveLength(1);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('closes the socket once the last subscriber leaves', async () => {
+    const unsubscribe = subscribeReadPlaneGame(BASE, 'game-1', jest.fn());
+    const socket = latestSocket();
+    socket.open();
+    unsubscribe();
+    expect(socket.closedWith).toBe(1000);
+    await advance(30000);
+    expect(FakeSocket.opened).toHaveLength(1);
+  });
+
+  it('ignores what is not a message', async () => {
+    const listener = jest.fn();
+    subscribeReadPlaneGame(BASE, 'game-1', listener);
+    latestSocket().onmessage?.({ data: 'pong' });
+    expect(listener).not.toHaveBeenCalled();
+    expect(latestSocket().closedWith).toBeNull();
+  });
+
+  it('polls when the socket cannot even be built', async () => {
+    Object.defineProperty(globalThis, 'WebSocket', {
+      value: function Broken() {
+        throw new Error('no sockets');
+      },
+      writable: true,
+      configurable: true,
+    });
+    subscribeReadPlaneGame(BASE, 'game-1', jest.fn());
+    await settle();
+    expect(execute).toHaveBeenCalledTimes(1);
   });
 });

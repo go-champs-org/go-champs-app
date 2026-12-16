@@ -1,5 +1,4 @@
 import React from 'react';
-import { Linking } from 'react-native';
 import { fireEvent, render } from '@testing-library/react-native';
 import { PlayByPlayCard } from '../PlayByPlayCard';
 import { GameTabs } from '../GameTabs';
@@ -26,7 +25,7 @@ const row = (overrides: Partial<LivePlayRow> = {}): LivePlayRow => ({
 const renderLive = (rows: LivePlayRow[] | null, onPressAthlete = jest.fn()) =>
   render(
     <PlayByPlayCard
-      playByPlay={{ kind: 'live', rows }}
+      playByPlay={{ rows }}
       home={home}
       away={away}
       regulationPeriods={4}
@@ -85,16 +84,6 @@ describe('PlayByPlayCard', () => {
   it('says so before the first play, and while the plays are not pushed', () => {
     expect(renderLive([]).getByText('Nenhuma jogada ainda.')).toBeTruthy();
     expect(renderLive(null).getByTestId('plays-unavailable')).toBeTruthy();
-  });
-
-  it("links a finished game to the public page's plays", () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    const screen = render(
-      <PlayByPlayCard playByPlay={{ kind: 'finished', webUrl: 'https://go-champs.com/g' }} home={home} away={away} regulationPeriods={4} />
-    );
-    fireEvent.press(screen.getByTestId('plays-open-web'));
-    expect(openURL).toHaveBeenCalledWith('https://go-champs.com/g');
-    openURL.mockRestore();
   });
 });
 

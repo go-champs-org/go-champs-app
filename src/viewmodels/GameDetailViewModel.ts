@@ -13,9 +13,8 @@ import { GameBoxScore, GameOverview } from '../models/GameDetail';
 import { useLiveGame } from './LiveScoreViewModel';
 import { useLoadRequest } from './useLoadRequest';
 
-export type GamePlayByPlay =
-  | { kind: 'live'; rows: LivePlayRow[] | null }
-  | { kind: 'finished'; webUrl: string };
+// The live play-by-play, null while the Read Plane is polled.
+export type GamePlayByPlay = { rows: LivePlayRow[] | null };
 
 const messageFromError = (error: unknown, fallback: string) =>
   error instanceof AppError ? error.message : fallback;
@@ -144,14 +143,13 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   const hasTabs = Boolean(boxScore) && !walkover;
 
   const livePlays = live?.plays ?? null;
-  // The "Jogadas" tab, for a game the Play client records (GC-488): live, the
-  // play-by-play the Read Plane's socket pushes, null while it is polled; once
-  // over, a link to the public game page, which reads the sealed one.
-  const playByPlay = useMemo((): GamePlayByPlay | null => {
-    if (!hasTabs || recordingPlatform !== 'play' || !game) return null;
-    if (isLive) return { kind: 'live', rows: livePlays };
-    return showsScore(game) && game.web_url ? { kind: 'finished', webUrl: game.web_url } : null;
-  }, [hasTabs, recordingPlatform, game, isLive, livePlays]);
+  // The "Jogadas" tab, for a game the Play client records while it is played
+  // (GC-488): the play-by-play the Read Plane's socket pushes, null while it
+  // is polled. It goes once the game is over, and a finished game has none.
+  const playByPlay = useMemo(
+    (): GamePlayByPlay | null => (hasTabs && recordingPlatform === 'play' && isLive ? { rows: livePlays } : null),
+    [hasTabs, recordingPlatform, isLive, livePlays]
+  );
 
   return {
     loading,

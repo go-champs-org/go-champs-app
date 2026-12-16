@@ -1,9 +1,8 @@
 import React, { memo, useEffect, useState } from 'react';
-import { Animated, Easing, Linking, Platform, Text, TouchableOpacity, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Animated, Easing, Platform, Text, TouchableOpacity, View } from 'react-native';
 import { TeamBadge } from '../competition/TeamBadge';
 import { OverviewTeam } from './PeriodScoresCard';
-import { makeStyles, useTheme } from '../../theme/theme';
+import { makeStyles } from '../../theme/theme';
 import {
   LivePlayRow,
   livePlayPeriods,
@@ -25,43 +24,19 @@ type Props = {
   onPressAthlete?: OpenAthlete;
 };
 
-// The "Jogadas" tab (GC-488). A live game lists its plays as the Read Plane's
-// socket pushes them, newest first: the team's badge, the clock and the
-// shot, who did what, and the score after it, the scoring side's number
-// standing out. A finished game links to the public game page, which reads
-// the sealed play-by-play.
-export const PlayByPlayCard = ({ playByPlay, home, away, regulationPeriods, onPressAthlete }: Props) => {
-  if (playByPlay.kind === 'finished') return <FinishedPlays webUrl={playByPlay.webUrl} />;
-  return (
-    <LivePlays
-      rows={playByPlay.rows}
-      home={home}
-      away={away}
-      regulationPeriods={regulationPeriods}
-      onPressAthlete={onPressAthlete}
-    />
-  );
-};
-
-const FinishedPlays = ({ webUrl }: { webUrl: string }) => {
-  const styles = useStyles();
-  const theme = useTheme();
-  return (
-    <View style={styles.card} testID="plays-finished">
-      <Text style={styles.message}>O lance a lance completo deste jogo está no site do Go Champs.</Text>
-      <TouchableOpacity
-        accessibilityRole="link"
-        accessibilityLabel="Ver as jogadas no navegador"
-        onPress={() => void Linking.openURL(webUrl)}
-        style={styles.linkButton}
-        testID="plays-open-web"
-      >
-        <Ionicons name="open-outline" size={16} color={theme.colors.success} />
-        <Text style={styles.linkText}>Ver as jogadas no navegador</Text>
-      </TouchableOpacity>
-    </View>
-  );
-};
+// The "Jogadas" tab (GC-488), while a game is played. It lists the plays as
+// the Read Plane's socket pushes them, newest first: the team's badge, the
+// clock and the shot, who did what, and the score after it, the scoring
+// side's number standing out.
+export const PlayByPlayCard = ({ playByPlay, home, away, regulationPeriods, onPressAthlete }: Props) => (
+  <LivePlays
+    rows={playByPlay.rows}
+    home={home}
+    away={away}
+    regulationPeriods={regulationPeriods}
+    onPressAthlete={onPressAthlete}
+  />
+);
 
 type LiveProps = Omit<Props, 'playByPlay'> & { rows: LivePlayRow[] | null };
 
@@ -243,14 +218,6 @@ const useStyles = makeStyles((theme) => ({
   },
   message: { color: theme.colors.mutedText, fontSize: theme.typography.body, paddingVertical: theme.spacing.sm },
   empty: { textAlign: 'center' },
-  linkButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: theme.spacing.xs,
-    minHeight: theme.layout.touchTarget,
-  },
-  linkText: { color: theme.colors.success, fontSize: theme.typography.body, fontWeight: '700' },
   // Every chip takes the same share of the card's width.
   chips: { flexDirection: 'row', gap: theme.spacing.xs, paddingVertical: theme.spacing.xs },
   chip: {

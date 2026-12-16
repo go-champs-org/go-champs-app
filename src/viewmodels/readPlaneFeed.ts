@@ -33,7 +33,10 @@ import { ReadPlaneGameResponse } from '../models/ReadPlaneGame';
 // - keep what is on screen when a poll fails;
 // - never let two polls for the same game overlap.
 
-export type ReadPlaneListener = (game: ReadPlaneGameResponse) => void;
+// `receivedAt` is when the socket delivered the game, the moment a running
+// clock counts down from (Read contract, Game clock); null for a poll's, whose
+// clock is shown as served.
+export type ReadPlaneListener = (game: ReadPlaneGameResponse, receivedAt: number | null) => void;
 
 type Feed = {
   key: string;
@@ -68,7 +71,7 @@ const MAX_FAILED_OPENS = 3;
 // The last answer for each game, kept past its feed: a screen that comes back
 // to a game shows it at once and asks with its ETag, so an unchanged game
 // answers 304 instead of the whole projection.
-type Known = { game: ReadPlaneGameResponse; etag: string | null };
+type Known = { game: ReadPlaneGameResponse; etag: string | null; receivedAt: number | null };
 
 const FEEDS = new Map<string, Feed>();
 const KNOWN = new Map<string, Known>();
@@ -101,7 +104,7 @@ const fetchGame = async (feed: Feed): Promise<ReadPlaneGameResponse | null> => {
   try {
     const answer = await container.getReadPlaneGame.execute(feed.baseUrl, feed.gameId, KNOWN.get(feed.key)?.etag ?? null);
     if (answer.status !== 'updated') return null;
-    KNOWN.set(feed.key, { game: answer.game, etag: answer.etag });
+    KNOWN.set(feed.key, { game: answer.game, etag: answer.etag, receivedAt: null });
     return answer.game;
   } catch {
     return null;
@@ -135,7 +138,7 @@ const step = async (feed: Feed): Promise<void> => {
   feed.inFlight = false;
   if (!feed.running) return;
 
-  if (game) feed.listeners.forEach((listener) => listener(game));
+  if (game) feed.listeners.forEach((listener) => listener(game, null));
   arm(feed);
 };
 
@@ -191,8 +194,9 @@ const onSocketMessage = (feed: Feed, socket: WebSocket, data: string): void => {
     return;
   }
   feed.retries = 0;
-  KNOWN.set(feed.key, { game: next, etag: null });
-  feed.listeners.forEach((listener) => listener(next));
+  const receivedAt = Date.now();
+  KNOWN.set(feed.key, { game: next, etag: null, receivedAt });
+  feed.listeners.forEach((listener) => listener(next, receivedAt));
   if (readPlaneGameEnded(next)) closeSocket(feed);
 };
 
@@ -279,7 +283,7 @@ export const subscribeReadPlaneGame = (baseUrl: string, gameId: string, listener
   const known = KNOWN.get(key);
   const feed = FEEDS.get(key) ?? createFeed(key, baseUrl, gameId);
   feed.listeners.add(listener);
-  if (known) listener(known.game);
+  if (known) listener(known.game, known.receivedAt);
 
   return () => {
     feed.listeners.delete(listener);

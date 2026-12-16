@@ -8,8 +8,11 @@ import {
   LiveScoreUpdate,
 } from '../domain/usecases/shared/liveScore';
 import {
+  formatRemainingMs,
   readPlaneBaseUrlFor,
   readPlaneGameUrl,
+  readPlaneNextTickMs,
+  readPlaneRemainingMs,
   RecordingPlatform,
   toReadPlaneLiveUpdate,
 } from '../domain/usecases/shared/readPlane';
@@ -75,18 +78,41 @@ const useScreenFocused = (): boolean => {
 // A game the Play client records, read from the Read Plane through the shared
 // per-game feed (readPlaneFeed.ts). A screen behind another one subscribes
 // nothing, and coming back to it subscribes again, which fetches at once.
-// What it showed stays until the next projection lands.
-export const useReadPlaneGame = (gameId: string, readPlaneBaseUrl: string | null): ReadPlaneGameResponse | null => {
+// What it showed stays until the next projection lands. `receivedAt` is when
+// the socket delivered it; null for a poll's.
+export type ReadPlaneReading = { game: ReadPlaneGameResponse; receivedAt: number | null };
+
+export const useReadPlaneGame = (gameId: string, readPlaneBaseUrl: string | null): ReadPlaneReading | null => {
   const focused = useScreenFocused();
   const key = readPlaneBaseUrl ? readPlaneGameUrl(readPlaneBaseUrl, gameId) : null;
-  const [latest, setLatest] = useState<{ key: string; game: ReadPlaneGameResponse } | null>(null);
+  const [latest, setLatest] = useState<({ key: string } & ReadPlaneReading) | null>(null);
 
   useEffect(() => {
     if (!readPlaneBaseUrl || !key || !focused) return;
-    return subscribeReadPlaneGame(readPlaneBaseUrl, gameId, (game) => setLatest({ key, game }));
+    return subscribeReadPlaneGame(readPlaneBaseUrl, gameId, (game, receivedAt) => setLatest({ key, game, receivedAt }));
   }, [readPlaneBaseUrl, gameId, key, focused]);
 
-  return latest && latest.key === key ? latest.game : null;
+  return latest && latest.key === key ? latest : null;
+};
+
+// The Read Plane's clock as shown: counting down while it runs and the socket
+// pushed it, re-rendering only when the shown second changes; as served
+// otherwise. Null without a clock.
+const useReadPlaneTimeLeft = (reading: ReadPlaneReading | null): string | null => {
+  const [now, setNow] = useState(() => Date.now());
+  const clock = reading?.game.clock ?? null;
+  const receivedAt = reading?.receivedAt ?? null;
+  const remaining = clock ? readPlaneRemainingMs(clock, receivedAt, now) : null;
+  const counting = Boolean(clock?.running) && receivedAt !== null;
+  const delay = counting && remaining !== null ? readPlaneNextTickMs(remaining) : null;
+
+  useEffect(() => {
+    if (delay === null) return;
+    const timer = setTimeout(() => setNow(Date.now()), delay + 1);
+    return () => clearTimeout(timer);
+  }, [delay, now, receivedAt]);
+
+  return remaining === null ? null : formatRemainingMs(remaining);
 };
 
 export type LiveGameSource = {
@@ -111,9 +137,16 @@ export const useLiveGame = (
   const sportSlug = source.sportSlug ?? '';
   const fromScoreboard = useScoreboardGame(gameId, isLive && !play, apiBaseUrl);
   const readPlane = useReadPlaneGame(gameId, isLive && play ? readPlaneBaseUrlFor(apiBaseUrl) : null);
-  const fromReadPlane = useMemo(
-    () => (readPlane ? { ...toReadPlaneLiveUpdate(readPlane, sportSlug), plays: livePlayRows(readPlane) } : null),
+  const served = useMemo(
+    () => (readPlane ? { ...toReadPlaneLiveUpdate(readPlane.game, sportSlug), plays: livePlayRows(readPlane.game) } : null),
     [readPlane, sportSlug]
+  );
+  // Only the time moves between two states: the score, the box score and
+  // the plays keep their identity, so what is worked out of them is not.
+  const timeLeft = useReadPlaneTimeLeft(readPlane);
+  const fromReadPlane = useMemo(
+    () => (served && served.timeLeft !== timeLeft ? { ...served, timeLeft } : served),
+    [served, timeLeft]
   );
 
   return play ? fromReadPlane : fromScoreboard;

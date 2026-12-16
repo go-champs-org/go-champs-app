@@ -104,7 +104,7 @@ describe('readPlaneFeed', () => {
     await advance(5000);
     await advance(20000);
     expect(execute).toHaveBeenCalledTimes(2);
-    expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ game_status: 'finished' }));
+    expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ game_status: 'finished' }), null);
   });
 
   it('pauses in the background and fetches at once on coming back', async () => {
@@ -146,7 +146,7 @@ describe('readPlaneFeed', () => {
     expect(execute).toHaveBeenCalledTimes(1);
     answer(updated({ last_applied_stream_seq: 9 }));
     await settle();
-    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ last_applied_stream_seq: 9 }));
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ last_applied_stream_seq: 9 }), null);
     await advance(5000);
     expect(execute).toHaveBeenCalledTimes(2);
   });
@@ -161,7 +161,7 @@ describe('readPlaneFeed', () => {
 
     const listener = jest.fn();
     subscribeReadPlaneGame(BASE, 'game-1', listener);
-    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ last_applied_stream_seq: 3 }));
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ last_applied_stream_seq: 3 }), null);
     await settle();
     expect(execute).toHaveBeenCalledTimes(2);
     expect(execute).toHaveBeenLastCalledWith(BASE, 'game-1', '"1-3"');
@@ -272,9 +272,21 @@ describe('readPlaneFeed live socket', () => {
     latestSocket().open();
     latestSocket().send(snapshot(10));
     latestSocket().send(stateMessage(11, 10, [readPlanePlay({ operation_id: 'op-2' })]));
-    expect(detail).toHaveBeenLastCalledWith(expect.objectContaining({ last_applied_stream_seq: 11 }));
+    expect(detail).toHaveBeenLastCalledWith(expect.objectContaining({ last_applied_stream_seq: 11 }), expect.any(Number));
     expect(detail.mock.calls[1][0].plays.map((play: { operation_id: string }) => play.operation_id)).toEqual(['op-1', 'op-2']);
     expect(card).toHaveBeenCalledTimes(2);
+  });
+
+  it('stamps each pushed game with when it arrived, for the clock to count down from', async () => {
+    jest.setSystemTime(new Date('2026-12-16T18:00:00.000Z'));
+    const listener = jest.fn();
+    subscribeReadPlaneGame(BASE, 'game-1', listener);
+    latestSocket().send(snapshot(10));
+    expect(listener).toHaveBeenLastCalledWith(expect.anything(), Date.parse('2026-12-16T18:00:00.000Z'));
+    const late = jest.fn();
+    jest.setSystemTime(new Date('2026-12-16T18:00:03.000Z'));
+    subscribeReadPlaneGame(BASE, 'game-1', late);
+    expect(late).toHaveBeenCalledWith(expect.anything(), Date.parse('2026-12-16T18:00:00.000Z'));
   });
 
   it('hands a late subscriber the last game at once', async () => {
@@ -282,7 +294,7 @@ describe('readPlaneFeed live socket', () => {
     latestSocket().send(snapshot(10));
     const late = jest.fn();
     subscribeReadPlaneGame(BASE, 'game-1', late);
-    expect(late).toHaveBeenCalledWith(expect.objectContaining({ plays: [expect.objectContaining({ operation_id: 'op-1' })] }));
+    expect(late).toHaveBeenCalledWith(expect.objectContaining({ plays: [expect.objectContaining({ operation_id: 'op-1' })] }), expect.any(Number));
   });
 
   it('reconnects on a gap for a snapshot, keeping what is on screen', async () => {
@@ -373,7 +385,7 @@ describe('readPlaneFeed live socket', () => {
     const socket = latestSocket();
     socket.open();
     socket.send(snapshot(10, { game_status: 'finished' }));
-    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ game_status: 'finished' }));
+    expect(listener).toHaveBeenCalledWith(expect.objectContaining({ game_status: 'finished' }), expect.any(Number));
     expect(socket.closedWith).toBe(1000);
     await advance(30000);
     expect(FakeSocket.opened).toHaveLength(1);

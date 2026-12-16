@@ -83,7 +83,7 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
         ? withLiveStats(saved.away, liveBoxScore.away, saved.ranking)
         : { ...saved.away, rows: rankRows(saved.away.rows, saved.ranking) },
     };
-  }, [overview, live]);
+  }, [overview, live?.boxScore]);
 
   // The scoreboard knows a game ended before the API does.
   const isLive = isLiveGame(game?.live_state) && !live?.ended;
@@ -137,14 +137,15 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   // public game page does.
   const hasTabs = Boolean(boxScore) && !walkover;
 
+  const livePlays = live?.plays ?? null;
   // The "Jogadas" tab, for a game the Play client records (GC-488): live, the
   // play-by-play the Read Plane's socket pushes, null while it is polled; once
   // over, a link to the public game page, which reads the sealed one.
   const playByPlay = useMemo((): GamePlayByPlay | null => {
     if (!hasTabs || recordingPlatform !== 'play' || !game) return null;
-    if (isLive) return { kind: 'live', rows: live?.plays ?? null };
+    if (isLive) return { kind: 'live', rows: livePlays };
     return showsScore(game) && game.web_url ? { kind: 'finished', webUrl: game.web_url } : null;
-  }, [hasTabs, recordingPlatform, game, isLive, live]);
+  }, [hasTabs, recordingPlatform, game, isLive, livePlays]);
 
   return {
     loading,

@@ -93,13 +93,31 @@ export const formatRemainingMs = (remainingMs: number): string => {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 };
 
+// A running clock pushed by the live socket counts down from the moment the
+// state arrived and corrects to the next state (Read contract, Game clock;
+// RFC-0017 §5.5). A stopped clock, or one read by polling (receivedAt null),
+// is shown as served: a poll would make a local countdown jump back.
+export const readPlaneRemainingMs = (clock: ReadPlaneClock, receivedAt: number | null, now: number): number =>
+  clock.running && receivedAt !== null ? Math.max(0, clock.remaining_ms - Math.max(0, now - receivedAt)) : clock.remaining_ms;
+
+// How long until a counting clock shows another second: the time reads whole
+// seconds rounded up, so 597300 turns to 09:57 in 300 ms. Null once it rests.
+export const readPlaneNextTickMs = (remainingMs: number): number | null =>
+  remainingMs <= 0 ? null : remainingMs % 1000 || 1000;
+
 // One Read Plane response, read the way the scoreboard's is. A null clock
 // shows no period and no time.
-export const toReadPlaneLiveUpdate = (response: ReadPlaneGameResponse, sportSlug: string): LiveScoreUpdate => ({
+// `remainingMs` is the clock as counted down (readPlaneRemainingMs), the
+// served reading by default.
+export const toReadPlaneLiveUpdate = (
+  response: ReadPlaneGameResponse,
+  sportSlug: string,
+  remainingMs: number | null = response.clock?.remaining_ms ?? null
+): LiveScoreUpdate => ({
   score: readPlaneScore(response),
   ended: readPlaneGameEnded(response),
   period: readPlaneBasketballPeriod(response.clock),
-  timeLeft: response.clock ? formatRemainingMs(response.clock.remaining_ms) : null,
+  timeLeft: response.clock && remainingMs !== null ? formatRemainingMs(remainingMs) : null,
   boxScore: readPlaneBoxScore(response, sportSlug),
 });
 

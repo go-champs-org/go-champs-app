@@ -13,6 +13,8 @@ import {
   readPlaneKeyFor,
   readPlaneLiveProtocols,
   readPlaneLiveUrl,
+  readPlaneNextTickMs,
+  readPlaneRemainingMs,
   readPlaneScore,
   recordingPlatformOf,
   toReadPlaneLiveUpdate,
@@ -153,6 +155,32 @@ describe('readPlane', () => {
       expect(readPlaneLiveUrl('http://localhost:8787', 'game-1')).toBe('ws://localhost:8787/v1/games/game-1/live');
       expect(readPlaneLiveProtocols('gck_prod')).toEqual(['gochamps-live', 'key.gck_prod']);
       expect(readPlaneLiveProtocols('')).toEqual(['gochamps-live']);
+    });
+  });
+
+  describe('the clock as counted down (Read contract, Game clock)', () => {
+    const running = { period: 1, remaining_ms: 597300, running: true };
+
+    it('counts a running pushed clock down from when it arrived, never below zero', () => {
+      expect(readPlaneRemainingMs(running, 1000, 3000)).toBe(595300);
+      expect(readPlaneRemainingMs(running, 1000, 999_999)).toBe(0);
+      expect(readPlaneRemainingMs(running, 5000, 1000)).toBe(597300);
+    });
+
+    it('shows a stopped clock, or a polled one, as served', () => {
+      expect(readPlaneRemainingMs({ ...running, running: false }, 1000, 3000)).toBe(597300);
+      expect(readPlaneRemainingMs(running, null, 3000)).toBe(597300);
+    });
+
+    it('waits until the shown second changes', () => {
+      expect(readPlaneNextTickMs(597300)).toBe(300);
+      expect(readPlaneNextTickMs(597000)).toBe(1000);
+      expect(readPlaneNextTickMs(0)).toBeNull();
+    });
+
+    it('reads the time from the counted clock when given one', () => {
+      expect(toReadPlaneLiveUpdate(readPlaneGame(), 'basketball_5x5', 59_100).timeLeft).toBe('01:00');
+      expect(toReadPlaneLiveUpdate(readPlaneGame({ clock: null }), 'basketball_5x5', 59_100).timeLeft).toBeNull();
     });
   });
 });

@@ -8,9 +8,14 @@ import { gameDetails } from '../domain/usecases/shared/gameDetails';
 import { gameLeaders } from '../domain/usecases/shared/gameLeaders';
 import { gameOverviewSection, isWalkover } from '../domain/usecases/shared/gameOverviewSection';
 import { teamComparison } from '../domain/usecases/shared/teamComparison';
+import { LivePlayRow } from '../domain/usecases/shared/livePlays';
 import { GameBoxScore, GameOverview } from '../models/GameDetail';
 import { useLiveGame } from './LiveScoreViewModel';
 import { useLoadRequest } from './useLoadRequest';
+
+export type GamePlayByPlay =
+  | { kind: 'live'; rows: LivePlayRow[] | null }
+  | { kind: 'finished'; webUrl: string };
 
 const messageFromError = (error: unknown, fallback: string) =>
   error instanceof AppError ? error.message : fallback;
@@ -132,6 +137,15 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   // public game page does.
   const hasTabs = Boolean(boxScore) && !walkover;
 
+  // The "Jogadas" tab, for a game the Play client records (GC-488): live, the
+  // play-by-play the Read Plane's socket pushes, null while it is polled; once
+  // over, a link to the public game page, which reads the sealed one.
+  const playByPlay = useMemo((): GamePlayByPlay | null => {
+    if (!hasTabs || recordingPlatform !== 'play' || !game) return null;
+    if (isLive) return { kind: 'live', rows: live?.plays ?? null };
+    return showsScore(game) && game.web_url ? { kind: 'finished', webUrl: game.web_url } : null;
+  }, [hasTabs, recordingPlatform, game, isLive, live]);
+
   return {
     loading,
     error,
@@ -142,6 +156,8 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
     comparison,
     details,
     hasTabs,
+    playByPlay,
+    regulationPeriods: overview?.regulationPeriods ?? 4,
     isLive,
     score,
     periodLabel,

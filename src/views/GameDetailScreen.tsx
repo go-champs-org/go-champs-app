@@ -26,6 +26,7 @@ import { GameDetailsCards } from '../components/game/GameDetailsCards';
 import { GameTabId, GameTabs } from '../components/game/GameTabs';
 import { TeamComparisonCard } from '../components/game/TeamComparisonCard';
 import { GameLeadersCard } from '../components/game/GameLeadersCard';
+import { PlayByPlayCard } from '../components/game/PlayByPlayCard';
 import { youtubeVideoId } from '../domain/usecases/shared/youtube';
 import { useGameDetailViewModel } from '../viewmodels/GameDetailViewModel';
 import {
@@ -66,6 +67,8 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
     comparison,
     details,
     hasTabs,
+    playByPlay,
+    regulationPeriods,
     isLive,
     score,
     periodLabel,
@@ -113,6 +116,8 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
   }
 
   const videoId = youtubeVideoId(game.youtube_code);
+  // A game that stops listing its plays falls back to the summary.
+  const activeTab: GameTabId = tab === 'plays' && !playByPlay ? 'summary' : tab;
 
   const tournamentName = game.phase?.tournament?.name || 'Campeonato';
   const tournamentId = game.phase?.tournament?.id;
@@ -227,8 +232,18 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
 
           {hasTabs && boxScore ? (
             <>
-              <GameTabs active={tab} onSelect={setTab} />
-              {tab === 'summary' ? summary : <BoxScoreSection boxScore={boxScore} onPressAthlete={openAthlete} />}
+              <GameTabs active={activeTab} onSelect={setTab} withPlays={Boolean(playByPlay)} />
+              {activeTab === 'summary' ? summary : null}
+              {activeTab === 'box-score' ? <BoxScoreSection boxScore={boxScore} onPressAthlete={openAthlete} /> : null}
+              {activeTab === 'plays' && playByPlay ? (
+                <PlayByPlayCard
+                  playByPlay={playByPlay}
+                  home={homeSide}
+                  away={awaySide}
+                  regulationPeriods={regulationPeriods}
+                  onPressAthlete={openAthlete}
+                />
+              ) : null}
             </>
           ) : (
             <>

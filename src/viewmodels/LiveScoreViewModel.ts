@@ -13,6 +13,7 @@ import {
   RecordingPlatform,
   toReadPlaneLiveUpdate,
 } from '../domain/usecases/shared/readPlane';
+import { livePlayRows } from '../domain/usecases/shared/livePlays';
 import { ReadPlaneGameResponse } from '../models/ReadPlaneGame';
 import { subscribeReadPlaneGame } from './readPlaneFeed';
 
@@ -97,7 +98,8 @@ export type LiveGameSource = {
 };
 
 // One live feed per game, from wherever its tournament records it: the Read
-// Plane for a Play tournament, every 5 s; the scoreboard for every other one,
+// Plane for a Play tournament, pushed by its live socket with the
+// play-by-play, or polled every 5 s when the socket is refused; the scoreboard for every other one,
 // every 10 s, exactly as before.
 export const useLiveGame = (
   gameId: string,
@@ -110,7 +112,7 @@ export const useLiveGame = (
   const fromScoreboard = useScoreboardGame(gameId, isLive && !play, apiBaseUrl);
   const readPlane = useReadPlaneGame(gameId, isLive && play ? readPlaneBaseUrlFor(apiBaseUrl) : null);
   const fromReadPlane = useMemo(
-    () => (readPlane ? toReadPlaneLiveUpdate(readPlane, sportSlug) : null),
+    () => (readPlane ? { ...toReadPlaneLiveUpdate(readPlane, sportSlug), plays: livePlayRows(readPlane) } : null),
     [readPlane, sportSlug]
   );
 

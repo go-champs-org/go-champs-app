@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppError } from '../../core/errors/AppError';
 import { container } from '../../di/container';
-import { readPlaneGame, readPlanePlayer } from '../../test/fixtures/readPlaneFixtures';
+import { readPlaneGame, readPlanePlay, readPlanePlayer } from '../../test/fixtures/readPlaneFixtures';
 import { useGameDetailViewModel } from '../GameDetailViewModel';
 import { resetReadPlaneFeeds } from '../readPlaneFeed';
 
@@ -318,6 +318,58 @@ describe('useGameDetailViewModel', () => {
       await waitFor(() => expect(result.current.score).toEqual({ homeScore: 21, awayScore: 19 }));
       expect(result.current.boxScore?.columns).toEqual(boxScore.columns);
       expect(result.current.boxScore?.home.totals).toEqual({ points: '11' });
+    });
+
+    it('lists the plays the live feed carries, newest first, in the Jogadas tab', async () => {
+      getOverview.mockResolvedValue(playOverview());
+      getReadPlane.mockResolvedValue({
+        status: 'updated',
+        game: projection({
+          plays: [
+            readPlanePlay({ operation_id: 'op-1', team_id: 'a' }),
+            readPlanePlay({ operation_id: 'op-2', team_id: 'b', player_id: null, type: 'team_timeout', points: '0' }),
+          ],
+        }),
+        etag: null,
+      });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.playByPlay).toMatchObject({ kind: 'live' }));
+      const playByPlay = result.current.playByPlay;
+      expect(playByPlay?.kind === 'live' && playByPlay.rows?.map((entry) => [entry.id, entry.side])).toEqual([
+        ['op-2', 'away'],
+        ['op-1', 'home'],
+      ]);
+      expect(result.current.regulationPeriods).toBe(4);
+    });
+
+    it('has the Jogadas tab without plays while the Read Plane is polled', async () => {
+      getOverview.mockResolvedValue(playOverview());
+      getReadPlane.mockResolvedValue({ status: 'updated', game: projection(), etag: null });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.score).toEqual({ homeScore: 21, awayScore: 19 }));
+      expect(result.current.playByPlay).toEqual({ kind: 'live', rows: null });
+    });
+
+    it('links a finished Play game to the public game page for its plays', async () => {
+      getOverview.mockResolvedValue(
+        overview({ web_url: 'https://go-champs.com/pt/org/t/game/game-1' }, { recordingPlatform: 'play' })
+      );
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.game).not.toBeNull());
+      expect(result.current.playByPlay).toEqual({ kind: 'finished', webUrl: 'https://go-champs.com/pt/org/t/game/game-1' });
+      expect(getReadPlane).not.toHaveBeenCalled();
+    });
+
+    it('has no Jogadas tab for a finished Play game without a page, nor a scoreboard game', async () => {
+      getOverview.mockResolvedValueOnce(overview({}, { recordingPlatform: 'play' }));
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.game).not.toBeNull());
+      expect(result.current.playByPlay).toBeNull();
+
+      getOverview.mockResolvedValueOnce(overview({ web_url: 'https://go-champs.com/g' }, { recordingPlatform: 'scoreboard' }));
+      const other = renderHook(() => useGameDetailViewModel('game-2'));
+      await waitFor(() => expect(other.result.current.game).not.toBeNull());
+      expect(other.result.current.playByPlay).toBeNull();
     });
 
     it('drops the live badge once the record is finished', async () => {

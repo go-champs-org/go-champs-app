@@ -42,8 +42,8 @@ describe('PlayByPlayCard', () => {
     expect(screen.getByText('Ana · Cesta de 2 pontos (2 pts)')).toBeTruthy();
     expect(screen.getByText('2')).toBeTruthy();
     expect(screen.getByText('0')).toBeTruthy();
-    expect(screen.getByLabelText('Ao vivo')).toBeTruthy();
-    expect(screen.getByText('Aguardando o próximo lance')).toBeTruthy();
+    expect(screen.getByLabelText('Aguardando o próximo lance')).toBeTruthy();
+    expect(screen.queryByText('AO VIVO')).toBeNull();
   });
 
   it("opens the athlete's page from their play, and nothing from a team's", () => {

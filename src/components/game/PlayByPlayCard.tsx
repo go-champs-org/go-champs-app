@@ -1,7 +1,6 @@
-import React, { memo, useState } from 'react';
-import { Linking, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import React, { memo, useEffect, useState } from 'react';
+import { Animated, Easing, Linking, Platform, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LiveBadge } from '../competition/LiveBadge';
 import { TeamBadge } from '../competition/TeamBadge';
 import { OverviewTeam } from './PeriodScoresCard';
 import { makeStyles, useTheme } from '../../theme/theme';
@@ -90,7 +89,7 @@ const LivePlays = ({ rows, home, away, regulationPeriods, onPressAthlete }: Live
   return (
     <View style={styles.card} testID="plays">
       {periods.length > 1 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        <View style={styles.chips}>
           {[...periods, 'all' as const].map((period) => {
             const selected = period === filter;
             const label = period === 'all' ? 'Todos' : playPeriodChip(period, regulationPeriods);
@@ -107,15 +106,12 @@ const LivePlays = ({ rows, home, away, regulationPeriods, onPressAthlete }: Live
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
+        </View>
       ) : null}
 
       <View style={styles.header}>
         <View style={styles.liveRow}>
-          <LiveBadge />
-          <Text style={styles.waiting} numberOfLines={1}>
-            Aguardando o próximo lance
-          </Text>
+          <WaitingDots />
         </View>
         <View style={styles.scoreCell}>
           <TeamBadge logoUrl={home.logoUrl ?? null} name={home.name} size={20} />
@@ -138,6 +134,44 @@ const LivePlays = ({ rows, home, away, regulationPeriods, onPressAthlete }: Live
             onPressAthlete={onPressAthlete}
           />
         </React.Fragment>
+      ))}
+    </View>
+  );
+};
+
+// The game is still being played: three dots float one after the other, as
+// a chat's "typing" does, while the next play is awaited.
+const DOT_RISE = -4;
+const DOT_STEP_MS = 300;
+const DOT_COUNT = 3;
+
+const WaitingDots = () => {
+  const styles = useStyles();
+  const [offsets] = useState(() => Array.from({ length: DOT_COUNT }, () => new Animated.Value(0)));
+
+  useEffect(() => {
+    const useNativeDriver = Platform.OS !== 'web';
+    const easing = Easing.inOut(Easing.quad);
+    const loop = Animated.loop(
+      Animated.stagger(
+        DOT_STEP_MS / 2,
+        offsets.map((offset) =>
+          Animated.sequence([
+            Animated.timing(offset, { toValue: DOT_RISE, duration: DOT_STEP_MS, easing, useNativeDriver }),
+            Animated.timing(offset, { toValue: 0, duration: DOT_STEP_MS, easing, useNativeDriver }),
+            Animated.delay(DOT_STEP_MS),
+          ])
+        )
+      )
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [offsets]);
+
+  return (
+    <View accessibilityLabel="Aguardando o próximo lance" style={styles.dots} testID="plays-waiting">
+      {offsets.map((offset, index) => (
+        <Animated.View key={index} style={[styles.dot, { transform: [{ translateY: offset }] }]} />
       ))}
     </View>
   );
@@ -217,9 +251,12 @@ const useStyles = makeStyles((theme) => ({
     minHeight: theme.layout.touchTarget,
   },
   linkText: { color: theme.colors.success, fontSize: theme.typography.body, fontWeight: '700' },
-  chips: { gap: theme.spacing.xs, paddingVertical: theme.spacing.xs },
+  // Every chip takes the same share of the card's width.
+  chips: { flexDirection: 'row', gap: theme.spacing.xs, paddingVertical: theme.spacing.xs },
   chip: {
-    paddingHorizontal: theme.spacing.sm,
+    flex: 1,
+    alignItems: 'center',
+    paddingHorizontal: 2,
     paddingVertical: 6,
     borderRadius: theme.radius.pill,
     borderWidth: 1,
@@ -235,8 +272,9 @@ const useStyles = makeStyles((theme) => ({
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
-  liveRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  waiting: { flexShrink: 1, color: theme.colors.mutedText, fontSize: theme.typography.bodySmall },
+  liveRow: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 20, paddingLeft: 2 },
+  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: theme.colors.mutedText },
   scoreCell: { width: SCORE_WIDTH, alignItems: 'center' },
   periodTitle: {
     paddingTop: theme.spacing.md,

@@ -20,7 +20,7 @@ import { livePlayRows } from '../domain/usecases/shared/livePlays';
 import { livePeriodScores } from '../domain/usecases/shared/livePeriodScores';
 import { DEFAULT_REGULATION_PERIODS } from '../domain/usecases/shared/periodScores';
 import { ReadPlaneGameResponse } from '../models/ReadPlaneGame';
-import { subscribeReadPlaneGame } from './readPlaneFeed';
+import { ReadPlaneTransport, subscribeReadPlaneGame } from './readPlaneFeed';
 
 // A live game's scoreboard feed, polled like the public site's live game
 // store: one request in flight, re-armed every 10s. A game that isn't live
@@ -84,15 +84,19 @@ const useScreenFocused = (): boolean => {
 // the socket delivered it; null for a poll's.
 export type ReadPlaneReading = { game: ReadPlaneGameResponse; receivedAt: number | null };
 
-export const useReadPlaneGame = (gameId: string, readPlaneBaseUrl: string | null): ReadPlaneReading | null => {
+export const useReadPlaneGame = (
+  gameId: string,
+  readPlaneBaseUrl: string | null,
+  transport: ReadPlaneTransport = 'poll'
+): ReadPlaneReading | null => {
   const focused = useScreenFocused();
-  const key = readPlaneBaseUrl ? readPlaneGameUrl(readPlaneBaseUrl, gameId) : null;
+  const key = readPlaneBaseUrl ? `${readPlaneGameUrl(readPlaneBaseUrl, gameId)}|${transport}` : null;
   const [latest, setLatest] = useState<({ key: string } & ReadPlaneReading) | null>(null);
 
   useEffect(() => {
     if (!readPlaneBaseUrl || !key || !focused) return;
-    return subscribeReadPlaneGame(readPlaneBaseUrl, gameId, (game, receivedAt) => setLatest({ key, game, receivedAt }));
-  }, [readPlaneBaseUrl, gameId, key, focused]);
+    return subscribeReadPlaneGame(readPlaneBaseUrl, gameId, (game, receivedAt) => setLatest({ key, game, receivedAt }), transport);
+  }, [readPlaneBaseUrl, gameId, key, focused, transport]);
 
   return latest && latest.key === key ? latest : null;
 };
@@ -126,12 +130,15 @@ export type LiveGameSource = {
   // The tournament's regulation periods, every one of which the live score by
   // period shows from the start.
   regulationPeriods?: number;
+  // How a Play game is read: the game screen alone is pushed by the live
+  // socket (`live`); a card, or any other screen, polls.
+  transport?: ReadPlaneTransport;
 };
 
 // One live feed per game, from wherever its tournament records it: the Read
-// Plane for a Play tournament, pushed by its live socket with the
-// play-by-play, or polled every 5 s when the socket is refused; the scoreboard for every other one,
-// every 10 s, exactly as before.
+// Plane for a Play tournament, polled every 5 s, or on the game screen pushed
+// by its live socket with the play-by-play (polled when the socket is
+// refused); the scoreboard for every other one, every 10 s, exactly as before.
 export const useLiveGame = (
   gameId: string,
   isLive: boolean,
@@ -142,7 +149,7 @@ export const useLiveGame = (
   const sportSlug = source.sportSlug ?? '';
   const regulationPeriods = source.regulationPeriods ?? DEFAULT_REGULATION_PERIODS;
   const fromScoreboard = useScoreboardGame(gameId, isLive && !play, apiBaseUrl);
-  const readPlane = useReadPlaneGame(gameId, isLive && play ? readPlaneBaseUrlFor(apiBaseUrl) : null);
+  const readPlane = useReadPlaneGame(gameId, isLive && play ? readPlaneBaseUrlFor(apiBaseUrl) : null, source.transport);
   const served = useMemo(
     () =>
       readPlane

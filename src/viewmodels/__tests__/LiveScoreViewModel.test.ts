@@ -230,7 +230,8 @@ describe('useLiveGame from the live socket', () => {
     jest.useRealTimers();
   });
 
-  const render = () => renderHook(() => useLiveGame('game-1', true, undefined, { recordingPlatform: 'play', sportSlug: 'basketball_5x5' }));
+  const render = () =>
+    renderHook(() => useLiveGame('game-1', true, undefined, { recordingPlatform: 'play', sportSlug: 'basketball_5x5', transport: 'live' }));
 
   it('counts a running clock down from when the state arrived, and corrects to the next state', async () => {
     const { result } = render();
@@ -249,6 +250,17 @@ describe('useLiveGame from the live socket', () => {
     await wait(5000);
     expect(result.current?.timeLeft).toBe('05:00');
     expect(readPlane).not.toHaveBeenCalled();
+  });
+
+  it('polls a card, which opens no socket and shows the clock as served', async () => {
+    readPlane.mockResolvedValue({ status: 'updated', game: readPlaneGame({ clock: { period: 2, remaining_ms: 312300, running: true } }), etag: null });
+    const { result } = renderHook(() => useLiveGame('game-1', true, undefined, { recordingPlatform: 'play' }));
+    await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(sockets).toHaveLength(0);
+    expect(readPlane).toHaveBeenCalledTimes(1);
+    expect(result.current?.timeLeft).toBe('05:13');
+    await wait(2000);
+    expect(result.current?.timeLeft).toBe('05:13');
   });
 
   it('stops at zero and waits for the table', async () => {

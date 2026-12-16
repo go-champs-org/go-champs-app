@@ -66,6 +66,8 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
     recordingPlatform,
     sportSlug: overview?.sportSlug,
     regulationPeriods: overview?.regulationPeriods,
+    // The game screen alone holds the live socket.
+    transport: 'live',
   });
 
   const boxScore = useMemo((): GameBoxScore | null => {

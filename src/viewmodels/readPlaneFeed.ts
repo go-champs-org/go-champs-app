@@ -11,13 +11,18 @@ import {
 import { applyLiveMessage, LIVE_GAP } from '../domain/usecases/shared/readPlaneLive';
 import { ReadPlaneGameResponse } from '../models/ReadPlaneGame';
 
-// One live game, one feed — however many screens and cards read it, like the
-// public site's live game store (go-champs-web apps/public/src/games/
-// liveGameStore.ts). The same game in two cards, or in a card and the game
-// detail, shares one socket or one loop.
+// One live game, one feed per transport — however many screens and cards read
+// it, like the public site's live game store (go-champs-web apps/public/src/
+// games/liveGameStore.ts). The same game in two cards shares one loop.
 //
-// The feed is pushed by the Read Plane's live socket while it can be (Read
-// contract, GET /v1/games/:game_id/live; GC-488): a snapshot, then states
+// Only the game screen is pushed (`live`): a card reads a score and a clock,
+// and the socket would hand it the whole play-by-play and take one of the
+// game's viewer places. Every other reader polls (`poll`, the default), the
+// 5 s answer the Read Plane's edge caches. The two are kept apart, so a card
+// never holds the game screen's socket.
+//
+// A `live` feed is pushed by the Read Plane's live socket while it can be
+// (Read contract, GET /v1/games/:game_id/live; GC-488): a snapshot, then states
 // whose play-by-play difference is applied in place. It closes in the
 // background and opens again in front, whose snapshot brings the game up to
 // date; a message that does not follow the last applied closes it, and the
@@ -246,7 +251,9 @@ const startFeed = (feed: Feed): void => {
   else void step(feed);
 };
 
-const createFeed = (key: string, baseUrl: string, gameId: string): Feed => {
+export type ReadPlaneTransport = 'live' | 'poll';
+
+const createFeed = (key: string, baseUrl: string, gameId: string, transport: ReadPlaneTransport): Feed => {
   const feed: Feed = {
     key,
     baseUrl,
@@ -256,7 +263,7 @@ const createFeed = (key: string, baseUrl: string, gameId: string): Feed => {
     running: true,
     foreground: isForeground(AppState.currentState),
     appState: null,
-    polling: !socketAvailable(),
+    polling: transport === 'poll' || !socketAvailable(),
     retries: 0,
     failedOpens: 0,
   };
@@ -278,10 +285,16 @@ const stopFeed = (feed: Feed): void => {
 // Subscribe to a game's Read Plane projection, starting the single socket or
 // poll loop on the first subscriber and stopping it when the last one leaves. A
 // subscriber is handed the last known projection at once.
-export const subscribeReadPlaneGame = (baseUrl: string, gameId: string, listener: ReadPlaneListener): (() => void) => {
-  const key = readPlaneGameUrl(baseUrl, gameId);
+export const subscribeReadPlaneGame = (
+  baseUrl: string,
+  gameId: string,
+  listener: ReadPlaneListener,
+  transport: ReadPlaneTransport = 'poll'
+): (() => void) => {
+  const url = readPlaneGameUrl(baseUrl, gameId);
+  const key = transport === 'live' ? `${url}#live` : url;
   const known = KNOWN.get(key);
-  const feed = FEEDS.get(key) ?? createFeed(key, baseUrl, gameId);
+  const feed = FEEDS.get(key) ?? createFeed(key, baseUrl, gameId, transport);
   feed.listeners.add(listener);
   if (known) listener(known.game, known.receivedAt);
 

@@ -17,6 +17,8 @@ import {
   toReadPlaneLiveUpdate,
 } from '../domain/usecases/shared/readPlane';
 import { livePlayRows } from '../domain/usecases/shared/livePlays';
+import { livePeriodScores } from '../domain/usecases/shared/livePeriodScores';
+import { DEFAULT_REGULATION_PERIODS } from '../domain/usecases/shared/periodScores';
 import { ReadPlaneGameResponse } from '../models/ReadPlaneGame';
 import { subscribeReadPlaneGame } from './readPlaneFeed';
 
@@ -121,6 +123,9 @@ export type LiveGameSource = {
   recordingPlatform?: RecordingPlatform;
   // Basketball 5x5 fills the app's own box score columns from the Read Plane.
   sportSlug?: string;
+  // The tournament's regulation periods, every one of which the live score by
+  // period shows from the start.
+  regulationPeriods?: number;
 };
 
 // One live feed per game, from wherever its tournament records it: the Read
@@ -135,11 +140,19 @@ export const useLiveGame = (
 ): LiveScoreUpdate | null => {
   const play = source.recordingPlatform === 'play';
   const sportSlug = source.sportSlug ?? '';
+  const regulationPeriods = source.regulationPeriods ?? DEFAULT_REGULATION_PERIODS;
   const fromScoreboard = useScoreboardGame(gameId, isLive && !play, apiBaseUrl);
   const readPlane = useReadPlaneGame(gameId, isLive && play ? readPlaneBaseUrlFor(apiBaseUrl) : null);
   const served = useMemo(
-    () => (readPlane ? { ...toReadPlaneLiveUpdate(readPlane.game, sportSlug), plays: livePlayRows(readPlane.game) } : null),
-    [readPlane, sportSlug]
+    () =>
+      readPlane
+        ? {
+            ...toReadPlaneLiveUpdate(readPlane.game, sportSlug),
+            plays: livePlayRows(readPlane.game),
+            periodScores: livePeriodScores(readPlane.game, regulationPeriods),
+          }
+        : null,
+    [readPlane, sportSlug, regulationPeriods]
   );
   // Only the time moves between two states: the score, the box score and
   // the plays keep their identity, so what is worked out of them is not.

@@ -65,6 +65,7 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   const live = useLiveGame(gameId, isLiveGame(game?.live_state), apiBaseUrl, {
     recordingPlatform,
     sportSlug: overview?.sportSlug,
+    regulationPeriods: overview?.regulationPeriods,
   });
 
   const boxScore = useMemo((): GameBoxScore | null => {
@@ -99,7 +100,9 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   const readPlanePeriod = live ? readPlaneClockLabel(live, overview?.sportSlug) : null;
   const periodLabel = isLive ? (recordingPlatform === 'play' ? readPlanePeriod : scoreboardPeriod) : null;
 
-  // The score by period and the highlights, for a finished game that has both.
+  // The score by period and the highlights: a finished game's, or a live Play
+  // game's off the Read Plane.
+  const livePeriods = live?.periodScores ?? null;
   const overviewSection = useMemo(
     () =>
       overview
@@ -109,9 +112,10 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
             isLive,
             boxScore,
             regulationPeriods: overview.regulationPeriods,
+            livePeriodScores: livePeriods,
           })
         : null,
-    [overview, isLive, boxScore]
+    [overview, isLive, boxScore, livePeriods]
   );
 
   const walkover = game ? isWalkover(game) : false;

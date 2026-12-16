@@ -320,6 +320,23 @@ describe('useGameDetailViewModel', () => {
       expect(result.current.boxScore?.home.totals).toEqual({ points: '11' });
     });
 
+    it("opens the summary with the Read Plane's live score by period and the live highlights", async () => {
+      getOverview.mockResolvedValue(playOverview());
+      getReadPlane.mockResolvedValue({
+        status: 'updated',
+        game: projection({ period_scores: [{ period: 1, home: '12', away: '10' }, { period: 3, home: '9', away: '9' }] }),
+        etag: null,
+      });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.overviewSection).not.toBeNull());
+      expect(result.current.overviewSection?.periodTable).toEqual({
+        headers: ['1º', '2º', '3º', '4º', 'T'],
+        home: { scores: [12, 0, 9, null], total: 21 },
+        away: { scores: [10, 0, 9, null], total: 19 },
+      });
+      expect(result.current.overviewSection?.highlights.length).toBeGreaterThan(0);
+    });
+
     it('lists the plays the live feed carries, newest first, in the Jogadas tab', async () => {
       getOverview.mockResolvedValue(playOverview());
       getReadPlane.mockResolvedValue({

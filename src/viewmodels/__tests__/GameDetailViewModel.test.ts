@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppError } from '../../core/errors/AppError';
 import { container } from '../../di/container';
-import { readPlaneGame, readPlanePlayer } from '../../test/fixtures/readPlaneFixtures';
+import { readPlaneGame, readPlanePlay, readPlanePlayer } from '../../test/fixtures/readPlaneFixtures';
 import { useGameDetailViewModel } from '../GameDetailViewModel';
 import { resetReadPlaneFeeds } from '../readPlaneFeed';
 
@@ -320,6 +320,66 @@ describe('useGameDetailViewModel', () => {
       expect(result.current.boxScore?.home.totals).toEqual({ points: '11' });
     });
 
+    it("opens the summary with the Read Plane's live score by period and the live highlights", async () => {
+      getOverview.mockResolvedValue(playOverview());
+      getReadPlane.mockResolvedValue({
+        status: 'updated',
+        game: projection({ period_scores: [{ period: 1, home: '12', away: '10' }, { period: 3, home: '9', away: '9' }] }),
+        etag: null,
+      });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.overviewSection).not.toBeNull());
+      expect(result.current.overviewSection?.periodTable).toEqual({
+        headers: ['1º', '2º', '3º', '4º', 'T'],
+        home: { scores: [12, 0, 9, null], total: 21 },
+        away: { scores: [10, 0, 9, null], total: 19 },
+      });
+      expect(result.current.overviewSection?.highlights.length).toBeGreaterThan(0);
+    });
+
+    it('lists the plays the live feed carries, newest first, in the Jogadas tab', async () => {
+      getOverview.mockResolvedValue(playOverview());
+      getReadPlane.mockResolvedValue({
+        status: 'updated',
+        game: projection({
+          plays: [
+            readPlanePlay({ operation_id: 'op-1', team_id: 'a' }),
+            readPlanePlay({ operation_id: 'op-2', team_id: 'b', player_id: null, type: 'team_timeout', points: '0' }),
+          ],
+        }),
+        etag: null,
+      });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.playByPlay).not.toBeNull());
+      const playByPlay = result.current.playByPlay;
+      expect(playByPlay?.rows?.map((entry) => [entry.id, entry.side])).toEqual([
+        ['op-2', 'away'],
+        ['op-1', 'home'],
+      ]);
+      expect(result.current.regulationPeriods).toBe(4);
+    });
+
+    it('has the Jogadas tab without plays while the Read Plane is polled', async () => {
+      getOverview.mockResolvedValue(playOverview());
+      getReadPlane.mockResolvedValue({ status: 'updated', game: projection(), etag: null });
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.score).toEqual({ homeScore: 21, awayScore: 19 }));
+      expect(result.current.playByPlay).toEqual({ rows: null });
+    });
+
+    it('has no Jogadas tab for a finished game, Play or scoreboard', async () => {
+      getOverview.mockResolvedValueOnce(overview({ web_url: 'https://go-champs.com/g' }, { recordingPlatform: 'play' }));
+      const { result } = renderHook(() => useGameDetailViewModel('game-1'));
+      await waitFor(() => expect(result.current.game).not.toBeNull());
+      expect(result.current.playByPlay).toBeNull();
+      expect(getReadPlane).not.toHaveBeenCalled();
+
+      getOverview.mockResolvedValueOnce(overview({ web_url: 'https://go-champs.com/g' }, { recordingPlatform: 'scoreboard' }));
+      const other = renderHook(() => useGameDetailViewModel('game-2'));
+      await waitFor(() => expect(other.result.current.game).not.toBeNull());
+      expect(other.result.current.playByPlay).toBeNull();
+    });
+
     it('drops the live badge once the record is finished', async () => {
       getOverview.mockResolvedValue(playOverview());
       getReadPlane.mockResolvedValue({ status: 'updated', game: projection({ game_status: 'finished' }), etag: null });
@@ -327,6 +387,7 @@ describe('useGameDetailViewModel', () => {
       await waitFor(() => expect(result.current.score).toEqual({ homeScore: 21, awayScore: 19 }));
       expect(result.current.isLive).toBe(false);
       expect(result.current.periodLabel).toBeNull();
+      expect(result.current.playByPlay).toBeNull();
     });
   });
 });

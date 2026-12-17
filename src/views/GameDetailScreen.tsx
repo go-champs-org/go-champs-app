@@ -23,9 +23,11 @@ import { YouTubePlayer } from '../components/video/YouTubePlayer';
 import { GameHighlightsCard } from '../components/game/GameHighlightsCard';
 import { OverviewTeam, PeriodScoresCard } from '../components/game/PeriodScoresCard';
 import { GameDetailsCards } from '../components/game/GameDetailsCards';
-import { GameTabId, GameTabs } from '../components/game/GameTabs';
+import { GameTabs } from '../components/game/GameTabs';
 import { TeamComparisonCard } from '../components/game/TeamComparisonCard';
 import { GameLeadersCard } from '../components/game/GameLeadersCard';
+import { PlayByPlayCard } from '../components/game/PlayByPlayCard';
+import { useGameTab } from '../viewmodels/useGameTab';
 import { youtubeVideoId } from '../domain/usecases/shared/youtube';
 import { useGameDetailViewModel } from '../viewmodels/GameDetailViewModel';
 import {
@@ -66,6 +68,8 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
     comparison,
     details,
     hasTabs,
+    playByPlay: livePlayByPlay,
+    regulationPeriods,
     isLive,
     score,
     periodLabel,
@@ -74,8 +78,7 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
     refreshError,
     refresh,
   } = useGameDetailViewModel(gameId, apiBaseUrl);
-  // The summary opens first, until a tap picks the statistics.
-  const [tab, setTab] = useState<GameTabId>('summary');
+  const { activeTab, setTab, playByPlay } = useGameTab(livePlayByPlay);
 
   const liveTournamentId = game?.phase?.tournament?.id ?? null;
   const liveGameId = game?.id;
@@ -227,8 +230,18 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
 
           {hasTabs && boxScore ? (
             <>
-              <GameTabs active={tab} onSelect={setTab} />
-              {tab === 'summary' ? summary : <BoxScoreSection boxScore={boxScore} onPressAthlete={openAthlete} />}
+              <GameTabs active={activeTab} onSelect={setTab} withPlays={Boolean(playByPlay)} />
+              {activeTab === 'summary' ? summary : null}
+              {activeTab === 'box-score' ? <BoxScoreSection boxScore={boxScore} onPressAthlete={openAthlete} /> : null}
+              {activeTab === 'plays' && playByPlay ? (
+                <PlayByPlayCard
+                  playByPlay={playByPlay}
+                  home={homeSide}
+                  away={awaySide}
+                  regulationPeriods={regulationPeriods}
+                  onPressAthlete={openAthlete}
+                />
+              ) : null}
             </>
           ) : (
             <>

@@ -194,3 +194,79 @@ describe('useLiveGame from the Read Plane', () => {
     expect(readPlane).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('useLiveGame from the live socket', () => {
+  // The last socket the feed opened, and a way to push it a message.
+  let sockets: { onmessage: ((event: { data: string }) => void) | null; close: () => void }[] = [];
+  class FakeSocket {
+    onopen: (() => void) | null = null;
+    onmessage: ((event: { data: string }) => void) | null = null;
+    onclose: ((event: { code: number }) => void) | null = null;
+    constructor() {
+      sockets.push(this);
+    }
+    close() {}
+  }
+  const push = (clock: object, seq = 10) =>
+    act(async () => {
+      sockets[sockets.length - 1].onmessage?.({
+        data: JSON.stringify({ type: 'snapshot', ...readPlaneGame({ last_applied_stream_seq: seq, clock: clock as never }), plays: [] }),
+      });
+    });
+  // A tick re-renders before it arms the next one: step through the time.
+  const wait = async (ms: number) => {
+    for (let step = 0; step < ms; step += 100) await act(async () => { jest.advanceTimersByTime(100); });
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    readPlane.mockReset();
+    sockets = [];
+    Object.defineProperty(globalThis, 'WebSocket', { value: FakeSocket, writable: true, configurable: true });
+  });
+  afterEach(() => {
+    resetReadPlaneFeeds();
+    Object.defineProperty(globalThis, 'WebSocket', { value: undefined, writable: true, configurable: true });
+    jest.useRealTimers();
+  });
+
+  const render = () =>
+    renderHook(() => useLiveGame('game-1', true, undefined, { recordingPlatform: 'play', sportSlug: 'basketball_5x5', transport: 'live' }));
+
+  it('counts a running clock down from when the state arrived, and corrects to the next state', async () => {
+    const { result } = render();
+    await push({ period: 2, remaining_ms: 312300, running: true });
+    expect(result.current?.timeLeft).toBe('05:13');
+    const boxScore = result.current?.boxScore;
+    await wait(400);
+    expect(result.current?.timeLeft).toBe('05:12');
+    await wait(2000);
+    expect(result.current?.timeLeft).toBe('05:10');
+    // Only the time moved.
+    expect(result.current?.boxScore).toBe(boxScore);
+
+    await push({ period: 2, remaining_ms: 300000, running: false }, 11);
+    expect(result.current?.timeLeft).toBe('05:00');
+    await wait(5000);
+    expect(result.current?.timeLeft).toBe('05:00');
+    expect(readPlane).not.toHaveBeenCalled();
+  });
+
+  it('polls a card, which opens no socket and shows the clock as served', async () => {
+    readPlane.mockResolvedValue({ status: 'updated', game: readPlaneGame({ clock: { period: 2, remaining_ms: 312300, running: true } }), etag: null });
+    const { result } = renderHook(() => useLiveGame('game-1', true, undefined, { recordingPlatform: 'play' }));
+    await act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+    expect(sockets).toHaveLength(0);
+    expect(readPlane).toHaveBeenCalledTimes(1);
+    expect(result.current?.timeLeft).toBe('05:13');
+    await wait(2000);
+    expect(result.current?.timeLeft).toBe('05:13');
+  });
+
+  it('stops at zero and waits for the table', async () => {
+    const { result } = render();
+    await push({ period: 4, remaining_ms: 1500, running: true });
+    await wait(10000);
+    expect(result.current?.timeLeft).toBe('00:00');
+  });
+});

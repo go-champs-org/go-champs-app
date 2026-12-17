@@ -15,6 +15,8 @@ type Props = {
 };
 
 const ROW_HEIGHT = 40;
+// A live game's period the clock has not reached yet.
+const NOT_STARTED = '–';
 const CELL_WIDTH = 38;
 const TEAM_WIDTH = 92;
 
@@ -62,12 +64,12 @@ export const PeriodScoresCard = ({ table, home, away }: Props) => {
               <View
                 key={index}
                 style={styles.row}
-                accessibilityLabel={`${team.shortName}: ${side.scores.join(', ')}; total ${side.total}`}
+                accessibilityLabel={`${team.shortName}: ${side.scores.map((score) => score ?? NOT_STARTED).join(', ')}; total ${side.total}`}
                 testID="period-scores-row"
               >
                 {side.scores.map((score, period) => (
                   <Text key={period} style={styles.cell}>
-                    {score}
+                    {score ?? NOT_STARTED}
                   </Text>
                 ))}
                 <Text style={[styles.cell, styles.totalCell]}>{side.total}</Text>

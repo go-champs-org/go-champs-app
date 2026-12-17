@@ -1,10 +1,11 @@
 import { GameBoxScore, GameDetail } from '../../../models/GameDetail';
 import { gameHighlights, GameHighlight, HIGHLIGHT_SPORTS } from './gameHighlights';
-import { periodScoreTable, PeriodScoreTable } from './periodScores';
+import { PeriodScoreEntry, periodScoreTable, PeriodScoreTable } from './periodScores';
 
-// What the game screen opens with under the score for a finished game: the
-// score by period and the standout athletes. Same rule as the public game
-// page (go-champs-web GameOverview): both or neither.
+// What the game screen's summary opens with: the score by period and the
+// standout athletes. Same rule as the public game page (go-champs-web
+// GameOverview): both or neither. A finished game's score by period is the
+// go-champs-api's; a live Play game's is the Read Plane's (GC-487).
 
 export type GameOverviewSection = {
   periodTable: PeriodScoreTable;
@@ -22,15 +23,26 @@ type Sources = {
   isLive: boolean;
   boxScore: GameBoxScore | null;
   regulationPeriods: number;
+  // A live game's score by period, which only the Read Plane serves: absent
+  // for a game the scoreboard records, null while the Read Plane serves none.
+  livePeriodScores?: PeriodScoreEntry[] | null;
 };
 
-// They tell how a game went and who decided it, so a game still in play has
-// neither, nor does a walkover, which nobody played. One without the other
-// shows neither either, as on the web.
-export const gameOverviewSection = ({ sportSlug, game, isLive, boxScore, regulationPeriods }: Sources): GameOverviewSection | null => {
-  if (!HIGHLIGHT_SPORTS.includes(sportSlug) || isLive || isWalkover(game)) return null;
+// They tell how a game went and who led it; a walkover, which nobody played,
+// has neither. A live game has them only while the Read Plane serves its
+// score by period; its highlights read the live box score. One without the
+// other shows neither, as on the web.
+export const gameOverviewSection = ({
+  sportSlug,
+  game,
+  isLive,
+  boxScore,
+  regulationPeriods,
+  livePeriodScores,
+}: Sources): GameOverviewSection | null => {
+  if (!HIGHLIGHT_SPORTS.includes(sportSlug) || isWalkover(game)) return null;
 
-  const periodTable = periodScoreTable(game.period_scores, regulationPeriods);
+  const periodTable = periodScoreTable(isLive ? livePeriodScores : game.period_scores, regulationPeriods);
   const highlights = boxScore ? gameHighlights(sportSlug, boxScore.home.rows, boxScore.away.rows) : [];
 
   return periodTable && highlights.length > 0 ? { periodTable, highlights } : null;

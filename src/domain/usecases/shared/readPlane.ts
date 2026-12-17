@@ -29,8 +29,32 @@ export const readPlaneBaseUrlFor = (apiBaseUrl?: string): string | null => {
   return null;
 };
 
+// The game's path on a Read Plane, without the key: what a feed is known by.
 export const readPlaneGameUrl = (baseUrl: string, gameId: string): string =>
   `${baseUrl.replace(/\/$/, '')}/v1/games/${gameId}`;
+
+// The app's key for a Read Plane deployment: staging's for staging, the
+// production one for any other. Empty when the build carries none.
+export const readPlaneKeyFor = (baseUrl: string): string =>
+  baseUrl.startsWith(API_CONFIG.stagingReadPlaneBaseUrl) ? API_CONFIG.stagingReadPlaneKey : API_CONFIG.readPlaneKey;
+
+// A poll carries the key in the query string, so it is part of what the
+// Read Plane's cache is keyed by (Read contract, Client keys).
+export const readPlaneKeyedGameUrl = (baseUrl: string, gameId: string, key: string = readPlaneKeyFor(baseUrl)): string => {
+  const url = readPlaneGameUrl(baseUrl, gameId);
+  return key ? `${url}?key=${encodeURIComponent(key)}` : url;
+};
+
+// The live socket (GC-487): the same host over WebSocket, https as wss.
+export const READ_PLANE_LIVE_PROTOCOL = 'gochamps-live';
+
+export const readPlaneLiveUrl = (baseUrl: string, gameId: string): string =>
+  `${readPlaneGameUrl(baseUrl, gameId).replace(/^http/, 'ws')}/live`;
+
+// The key travels as a second subprotocol, as the web's does; the server names
+// only gochamps-live back.
+export const readPlaneLiveProtocols = (key: string): string[] =>
+  key ? [READ_PLANE_LIVE_PROTOCOL, `key.${key}`] : [READ_PLANE_LIVE_PROTOCOL];
 
 // `finished` is the sealed record: nothing in the log moves after it.
 // `under_review` still takes corrections, so it keeps polling.
@@ -69,13 +93,31 @@ export const formatRemainingMs = (remainingMs: number): string => {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
 };
 
+// A running clock pushed by the live socket counts down from the moment the
+// state arrived and corrects to the next state (Read contract, Game clock;
+// RFC-0017 §5.5). A stopped clock, or one read by polling (receivedAt null),
+// is shown as served: a poll would make a local countdown jump back.
+export const readPlaneRemainingMs = (clock: ReadPlaneClock, receivedAt: number | null, now: number): number =>
+  clock.running && receivedAt !== null ? Math.max(0, clock.remaining_ms - Math.max(0, now - receivedAt)) : clock.remaining_ms;
+
+// How long until a counting clock shows another second: the time reads whole
+// seconds rounded up, so 597300 turns to 09:57 in 300 ms. Null once it rests.
+export const readPlaneNextTickMs = (remainingMs: number): number | null =>
+  remainingMs <= 0 ? null : remainingMs % 1000 || 1000;
+
 // One Read Plane response, read the way the scoreboard's is. A null clock
 // shows no period and no time.
-export const toReadPlaneLiveUpdate = (response: ReadPlaneGameResponse, sportSlug: string): LiveScoreUpdate => ({
+// `remainingMs` is the clock as counted down (readPlaneRemainingMs), the
+// served reading by default.
+export const toReadPlaneLiveUpdate = (
+  response: ReadPlaneGameResponse,
+  sportSlug: string,
+  remainingMs: number | null = response.clock?.remaining_ms ?? null
+): LiveScoreUpdate => ({
   score: readPlaneScore(response),
   ended: readPlaneGameEnded(response),
   period: readPlaneBasketballPeriod(response.clock),
-  timeLeft: response.clock ? formatRemainingMs(response.clock.remaining_ms) : null,
+  timeLeft: response.clock && remainingMs !== null ? formatRemainingMs(remainingMs) : null,
   boxScore: readPlaneBoxScore(response, sportSlug),
 });
 

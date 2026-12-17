@@ -8,9 +8,14 @@ import { gameDetails } from '../domain/usecases/shared/gameDetails';
 import { gameLeaders } from '../domain/usecases/shared/gameLeaders';
 import { gameOverviewSection, isWalkover } from '../domain/usecases/shared/gameOverviewSection';
 import { teamComparison } from '../domain/usecases/shared/teamComparison';
+import { LivePlayRow } from '../domain/usecases/shared/livePlays';
 import { GameBoxScore, GameOverview } from '../models/GameDetail';
 import { useLiveGame } from './LiveScoreViewModel';
 import { useLoadRequest } from './useLoadRequest';
+
+// The live play-by-play, null while the Read Plane is polled. `ended` once
+// the game is over, for a reader who still has the tab open (useGameTab).
+export type GamePlayByPlay = { rows: LivePlayRow[] | null; ended?: boolean };
 
 const messageFromError = (error: unknown, fallback: string) =>
   error instanceof AppError ? error.message : fallback;
@@ -60,6 +65,9 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   const live = useLiveGame(gameId, isLiveGame(game?.live_state), apiBaseUrl, {
     recordingPlatform,
     sportSlug: overview?.sportSlug,
+    regulationPeriods: overview?.regulationPeriods,
+    // The game screen alone holds the live socket.
+    transport: 'live',
   });
 
   const boxScore = useMemo((): GameBoxScore | null => {
@@ -78,7 +86,7 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
         ? withLiveStats(saved.away, liveBoxScore.away, saved.ranking)
         : { ...saved.away, rows: rankRows(saved.away.rows, saved.ranking) },
     };
-  }, [overview, live]);
+  }, [overview, live?.boxScore]);
 
   // The scoreboard knows a game ended before the API does.
   const isLive = isLiveGame(game?.live_state) && !live?.ended;
@@ -94,7 +102,9 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   const readPlanePeriod = live ? readPlaneClockLabel(live, overview?.sportSlug) : null;
   const periodLabel = isLive ? (recordingPlatform === 'play' ? readPlanePeriod : scoreboardPeriod) : null;
 
-  // The score by period and the highlights, for a finished game that has both.
+  // The score by period and the highlights: a finished game's, or a live Play
+  // game's off the Read Plane.
+  const livePeriods = live?.periodScores ?? null;
   const overviewSection = useMemo(
     () =>
       overview
@@ -104,9 +114,10 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
             isLive,
             boxScore,
             regulationPeriods: overview.regulationPeriods,
+            livePeriodScores: livePeriods,
           })
         : null,
-    [overview, isLive, boxScore]
+    [overview, isLive, boxScore, livePeriods]
   );
 
   const walkover = game ? isWalkover(game) : false;
@@ -132,6 +143,15 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
   // public game page does.
   const hasTabs = Boolean(boxScore) && !walkover;
 
+  const livePlays = live?.plays ?? null;
+  // The "Jogadas" tab, for a game the Play client records while it is played
+  // (GC-488): the play-by-play the Read Plane's socket pushes, null while it
+  // is polled. It goes once the game is over, and a finished game has none.
+  const playByPlay = useMemo(
+    (): GamePlayByPlay | null => (hasTabs && recordingPlatform === 'play' && isLive ? { rows: livePlays } : null),
+    [hasTabs, recordingPlatform, isLive, livePlays]
+  );
+
   return {
     loading,
     error,
@@ -142,6 +162,8 @@ export const useGameDetailViewModel = (gameId: string, apiBaseUrl?: string) => {
     comparison,
     details,
     hasTabs,
+    playByPlay,
+    regulationPeriods: overview?.regulationPeriods ?? 4,
     isLive,
     score,
     periodLabel,

@@ -1,7 +1,7 @@
 import { AppError } from '../../core/errors/AppError';
 import { HttpClient, HttpHeaders } from '../../core/http/HttpClient';
 import { ReadPlaneGameFetch, ReadPlaneRepository } from '../../domain/repositories/ReadPlaneRepository';
-import { readPlaneGameUrl } from '../../domain/usecases/shared/readPlane';
+import { readPlaneKeyedGameUrl } from '../../domain/usecases/shared/readPlane';
 import { ReadPlaneGameResponse } from '../../models/ReadPlaneGame';
 
 // Reads the Read Plane directly, without the API client: the route is public
@@ -15,7 +15,7 @@ export class GoChampsReadPlaneRepository implements ReadPlaneRepository {
     const headers: HttpHeaders = { Accept: 'application/json' };
     if (etag) headers['If-None-Match'] = etag;
     const response = await this.httpClient.request<ReadPlaneGameResponse>({
-      endpoint: readPlaneGameUrl(baseUrl, gameId),
+      endpoint: readPlaneKeyedGameUrl(baseUrl, gameId),
       method: 'GET',
       headers,
     });

@@ -50,4 +50,31 @@ describe('gameOverviewSection', () => {
     expect(gameOverviewSection(sources({ game: { result_type: 'away_team_walkover', period_scores: PERIODS } }))).toBeNull();
     expect(gameOverviewSection(sources({ sportSlug: 'volleyball' }))).toBeNull();
   });
+
+  describe('a live game', () => {
+    const live = [
+      { period: 1, home: 10, away: 6 },
+      { period: 2, home: null, away: null },
+    ];
+
+    it("reads a Play game's score by period off the Read Plane, the highlights off the live box score", () => {
+      const section = gameOverviewSection(sources({ isLive: true, livePeriodScores: live }));
+      expect(section?.periodTable.headers).toEqual(['1º', '2º', 'T']);
+      expect(section?.periodTable.home).toEqual({ scores: [10, null], total: 10 });
+      expect(section?.highlights.map(({ player }) => player.playerId)).toEqual(['ana']);
+    });
+
+    it("never reads the API's score by period while the game is played", () => {
+      expect(gameOverviewSection(sources({ isLive: true }))).toBeNull();
+      expect(gameOverviewSection(sources({ isLive: true, livePeriodScores: null }))).toBeNull();
+    });
+
+    it('shows neither for a walkover or without highlights', () => {
+      expect(gameOverviewSection(sources({ isLive: true, livePeriodScores: live, boxScore: null }))).toBeNull();
+      expect(
+        gameOverviewSection(sources({ isLive: true, livePeriodScores: live, game: { result_type: 'home_team_walkover', period_scores: null } }))
+      ).toBeNull();
+    });
+  });
 });
+

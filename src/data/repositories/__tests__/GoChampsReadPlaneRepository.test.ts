@@ -1,3 +1,4 @@
+import { API_CONFIG } from '../../../core/config/apiConfig';
 import { AppError } from '../../../core/errors/AppError';
 import { readPlaneGame } from '../../../test/fixtures/readPlaneFixtures';
 import { GoChampsReadPlaneRepository } from '../GoChampsReadPlaneRepository';
@@ -18,6 +19,14 @@ describe('GoChampsReadPlaneRepository', () => {
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
+  });
+
+  it("reads with the app's client key for the deployment", async () => {
+    jest.replaceProperty(API_CONFIG, 'stagingReadPlaneKey', 'gck_staging');
+    const request = jest.fn().mockResolvedValue({ ok: true, status: 200, data: readPlaneGame(), headers: {} });
+    await new GoChampsReadPlaneRepository({ request }).getGame('https://play-read-staging.go-champs.com', 'game-1', null);
+    expect(request.mock.calls[0][0].endpoint).toBe('https://play-read-staging.go-champs.com/v1/games/game-1?key=gck_staging');
+    jest.restoreAllMocks();
   });
 
   it('asks with the ETag it holds and reads 304 as nothing changed', async () => {

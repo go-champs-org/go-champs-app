@@ -1,6 +1,8 @@
 import { API_CONFIG } from '../../../core/config/apiConfig';
 import { BoxScoreColumn, BoxScoreRow, BoxScoreTeamStats } from '../../../models/GameDetail';
 import { ScoreboardGameResponse, ScoreboardTeam } from '../../../models/ScoreboardGame';
+import type { LivePlayRow } from './livePlays';
+import type { PeriodScoreEntry } from './periodScores';
 
 // Same cadence the public site and the CMS poll the scoreboard at.
 export const LIVE_SCORE_POLLING_INTERVAL_MS = 10000;
@@ -23,6 +25,13 @@ export type LiveScoreUpdate = {
   period: LivePeriod | null;
   timeLeft: string | null;
   boxScore: { home: BoxScoreTeamStats; away: BoxScoreTeamStats; columns?: BoxScoreColumn[] };
+  // The play-by-play, newest first: only a Play game pushed by the Read
+  // Plane's live socket has one (GC-488). Absent from the scoreboard, null
+  // while the Read Plane is polled.
+  plays?: LivePlayRow[] | null;
+  // The score by period while the game is played: only the Read Plane serves
+  // one (GC-487), on the poll and the socket alike. Null while it serves none.
+  periodScores?: PeriodScoreEntry[] | null;
 };
 
 export const isLiveGame = (liveState: string | null | undefined): boolean => liveState === IN_PROGRESS;

@@ -27,10 +27,12 @@ type Props = {
 // The "Jogadas" tab (GC-488), while a game is played. It lists the plays as
 // the Read Plane's socket pushes them, newest first: the team's badge, the
 // clock and the shot, who did what, and the score after it, the scoring
-// side's number standing out.
+// side's number standing out. Once the game is over (for a reader who had it
+// open) it stops waiting for the next play.
 export const PlayByPlayCard = ({ playByPlay, home, away, regulationPeriods, onPressAthlete }: Props) => (
   <LivePlays
     rows={playByPlay.rows}
+    ended={playByPlay.ended ?? false}
     home={home}
     away={away}
     regulationPeriods={regulationPeriods}
@@ -38,9 +40,9 @@ export const PlayByPlayCard = ({ playByPlay, home, away, regulationPeriods, onPr
   />
 );
 
-type LiveProps = Omit<Props, 'playByPlay'> & { rows: LivePlayRow[] | null };
+type LiveProps = Omit<Props, 'playByPlay'> & { rows: LivePlayRow[] | null; ended: boolean };
 
-const LivePlays = ({ rows, home, away, regulationPeriods, onPressAthlete }: LiveProps) => {
+const LivePlays = ({ rows, ended, home, away, regulationPeriods, onPressAthlete }: LiveProps) => {
   const styles = useStyles();
   // Untouched, the filter follows the period being played.
   const [picked, setPicked] = useState<PlayPeriodFilter | null>(null);
@@ -86,7 +88,13 @@ const LivePlays = ({ rows, home, away, regulationPeriods, onPressAthlete }: Live
 
       <View style={styles.header}>
         <View style={styles.liveRow}>
-          <WaitingDots />
+          {ended ? (
+            <Text style={styles.endedText} testID="plays-ended">
+              Fim de jogo
+            </Text>
+          ) : (
+            <WaitingDots />
+          )}
         </View>
         <View style={styles.scoreCell}>
           <TeamBadge logoUrl={home.logoUrl ?? null} name={home.name} size={20} />
@@ -240,6 +248,13 @@ const useStyles = makeStyles((theme) => ({
     borderBottomColor: theme.colors.border,
   },
   liveRow: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  endedText: {
+    color: theme.colors.mutedText,
+    fontSize: theme.typography.caption,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 20, paddingLeft: 2 },
   dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: theme.colors.mutedText },
   scoreCell: { width: SCORE_WIDTH, alignItems: 'center' },

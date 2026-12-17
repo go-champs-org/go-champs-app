@@ -23,10 +23,11 @@ import { YouTubePlayer } from '../components/video/YouTubePlayer';
 import { GameHighlightsCard } from '../components/game/GameHighlightsCard';
 import { OverviewTeam, PeriodScoresCard } from '../components/game/PeriodScoresCard';
 import { GameDetailsCards } from '../components/game/GameDetailsCards';
-import { GameTabId, GameTabs } from '../components/game/GameTabs';
+import { GameTabs } from '../components/game/GameTabs';
 import { TeamComparisonCard } from '../components/game/TeamComparisonCard';
 import { GameLeadersCard } from '../components/game/GameLeadersCard';
 import { PlayByPlayCard } from '../components/game/PlayByPlayCard';
+import { useGameTab } from '../viewmodels/useGameTab';
 import { youtubeVideoId } from '../domain/usecases/shared/youtube';
 import { useGameDetailViewModel } from '../viewmodels/GameDetailViewModel';
 import {
@@ -67,7 +68,7 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
     comparison,
     details,
     hasTabs,
-    playByPlay,
+    playByPlay: livePlayByPlay,
     regulationPeriods,
     isLive,
     score,
@@ -77,8 +78,7 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
     refreshError,
     refresh,
   } = useGameDetailViewModel(gameId, apiBaseUrl);
-  // The summary opens first, until a tap picks the statistics.
-  const [tab, setTab] = useState<GameTabId>('summary');
+  const { activeTab, setTab, playByPlay } = useGameTab(livePlayByPlay);
 
   const liveTournamentId = game?.phase?.tournament?.id ?? null;
   const liveGameId = game?.id;
@@ -116,8 +116,6 @@ const GameDetailScreen: React.FC<Props> = ({ route }) => {
   }
 
   const videoId = youtubeVideoId(game.youtube_code);
-  // A game that stops listing its plays falls back to the summary.
-  const activeTab: GameTabId = tab === 'plays' && !playByPlay ? 'summary' : tab;
 
   const tournamentName = game.phase?.tournament?.name || 'Campeonato';
   const tournamentId = game.phase?.tournament?.id;

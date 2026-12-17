@@ -81,6 +81,15 @@ describe('PlayByPlayCard', () => {
     expect(screen.queryByTestId('plays-period-all')).toBeNull();
   });
 
+  it('stops waiting for the next play once the game is over', () => {
+    const screen = render(
+      <PlayByPlayCard playByPlay={{ rows: [row()], ended: true }} home={home} away={away} regulationPeriods={4} />
+    );
+    expect(screen.getByText('Fim de jogo')).toBeTruthy();
+    expect(screen.queryByTestId('plays-waiting')).toBeNull();
+    expect(renderLive([row()]).getByTestId('plays-waiting')).toBeTruthy();
+  });
+
   it('says so before the first play, and while the plays are not pushed', () => {
     expect(renderLive([]).getByText('Nenhuma jogada ainda.')).toBeTruthy();
     expect(renderLive(null).getByTestId('plays-unavailable')).toBeTruthy();

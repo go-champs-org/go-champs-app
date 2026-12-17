@@ -13,8 +13,9 @@ import { GameBoxScore, GameOverview } from '../models/GameDetail';
 import { useLiveGame } from './LiveScoreViewModel';
 import { useLoadRequest } from './useLoadRequest';
 
-// The live play-by-play, null while the Read Plane is polled.
-export type GamePlayByPlay = { rows: LivePlayRow[] | null };
+// The live play-by-play, null while the Read Plane is polled. `ended` once
+// the game is over, for a reader who still has the tab open (useGameTab).
+export type GamePlayByPlay = { rows: LivePlayRow[] | null; ended?: boolean };
 
 const messageFromError = (error: unknown, fallback: string) =>
   error instanceof AppError ? error.message : fallback;

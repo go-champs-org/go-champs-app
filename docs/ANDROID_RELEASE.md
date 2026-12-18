@@ -5,7 +5,7 @@
 - Package: `com.gochamps.app`.
 - Projeto EAS: `wagnerassis/go-champs-app` (`07a87e62-c99e-4ceb-b2c4-0ff27a5544d5`).
 - Perfil `production`: Android App Bundle (`.aab`), credenciais remotas e `versionCode` incrementado pelo EAS.
-- `EXPO_TOKEN` fica no contexto `gochamps-app` do CircleCI. Nenhuma chave privada Android deve ser commitada.
+- `EXPO_TOKEN` fica nas variaveis de ambiente do projeto `go-champs-app` no CircleCI. Nenhuma chave privada Android deve ser commitada.
 - Em 2026-11-11: chave de assinatura criada no EAS para este app novo e perfil validado com `eas config`. Conta de servico Google cadastrada no EAS e envio automatico validado com sucesso.
 - PR de ativacao mergeado: https://github.com/go-champs-org/go-champs-app/pull/21, SHA `b899e7e`. Validacao local: 548 testes unitarios e 219 E2E aprovados, alem de lint, tipos e fingerprint Android. CI de push main 43100892545 aprovado.
 - Conta de servico de envio associada a `com.gochamps.app`, confirmada via EAS CLI. Workflow Android automatico: https://github.com/go-champs-org/go-champs-app/actions/runs/43102030998.

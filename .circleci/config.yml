@@ -6,8 +6,10 @@ version: 2.1
 # The queue jobs do not wait for EAS. Green means the build and its submission
 # were accepted by EAS, not that they finished: check expo.dev for the result.
 #
-# Contexts (CircleCI > Organization Settings > Contexts):
-#   gochamps-app   EXPO_TOKEN
+# Project variable (CircleCI > Project Settings > Environment Variables):
+#   EXPO_TOKEN
+# Not a context: those reject pushes from anyone who has not linked their GitHub
+# account to CircleCI, which would skip the store builds on their merges.
 
 parameters:
   # Manual runs on main only: which store builds to queue.
@@ -47,7 +49,7 @@ commands:
           name: Verify access to the configured EAS project
           command: |
             if [ -z "$EXPO_TOKEN" ]; then
-              echo 'Set EXPO_TOKEN in the gochamps-app context.'
+              echo 'Set EXPO_TOKEN in the CircleCI project environment variables.'
               exit 1
             fi
             npx --yes eas-cli@27.1.0 project:info
@@ -140,14 +142,12 @@ workflows:
   ci:
     jobs:
       - quality
-      - expo_access:
-          context: [gochamps-app]
+      - expo_access
       - queue_build:
           name: queue_<< matrix.platform >>
           matrix:
             parameters:
               platform: [android, ios]
-          context: [gochamps-app]
           requires: [quality, expo_access]
           # Keeps two merges in a row from queueing their builds out of order.
           serial-group: << pipeline.project.slug >>/queue-<< matrix.platform >>

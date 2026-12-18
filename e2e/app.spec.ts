@@ -344,6 +344,8 @@ test('[statsRanking] troca estatística, escopo e filtros do ranking', async ({ 
   await expect.poll(() => lastQuery().get('where[team_id]')).toBe('team-b');
   await page.getByLabel('Jogos (mín.)').fill('5');
   await expect.poll(() => lastQuery().get('where[game_played][gte]')).toBe('5');
+  // The closed team select must not take the focus back from the field.
+  await expect(page.getByLabel('Jogos (mín.)')).toBeFocused();
   await expect(page.getByText('Nenhum atleta atende a esses filtros.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Filtros (3)' })).toBeVisible();
 

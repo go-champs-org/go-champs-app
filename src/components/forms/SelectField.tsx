@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { makeStyles, useTheme } from '../../theme/theme';
 
@@ -21,6 +21,9 @@ export const SelectField = ({ label, options, value, onChange, tone = 'default' 
   const styles = useStyles();
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.id === value) ?? options[0];
+  // On the web a sheet holds the focus until it has faded out, then hands it to
+  // the trigger: a field tapped meanwhile loses what is typed. So it closes at once.
+  const animationType = open || Platform.OS !== 'web' ? 'fade' : 'none';
 
   return (
     <View style={styles.field}>
@@ -35,7 +38,7 @@ export const SelectField = ({ label, options, value, onChange, tone = 'default' 
         <Text numberOfLines={1} style={styles.value}>{current?.label}</Text>
         <Ionicons name="chevron-down" size={16} color={theme.colors.onOliveSoft} />
       </TouchableOpacity>
-      <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
+      <Modal transparent visible={open} animationType={animationType} onRequestClose={() => setOpen(false)}>
         <Pressable accessibilityLabel="Fechar" style={styles.backdrop} onPress={() => setOpen(false)}>
           <Pressable style={styles.sheet} onPress={() => undefined}>
             <Text style={styles.sheetTitle}>{label}</Text>

@@ -19,17 +19,17 @@
 
 ## Fluxo automatico
 
-1. Abrir PR para main. A protecao exige branch atualizada e os checks `Quality` e `Expo access` aprovados. Administradores mantem bypass; force push e exclusao estao desabilitados.
+1. Abrir PR para main. A protecao exige branch atualizada e os checks `quality` e `expo_access` do CircleCI aprovados. Administradores mantem bypass; force push e exclusao estao desabilitados.
 2. Fazer squash merge (unico metodo habilitado no repositorio).
-3. CI roda na main e valida TypeScript, cobertura, lint, fingerprint iOS e E2E.
-4. `iOS Production Build` responde ao CI aprovado de push main, faz checkout do SHA testado, constroi na nuvem EAS com incremento remoto e agenda envio ao TestFlight.
-5. Disparo manual do workflow tambem esta disponivel na main. Evitar novos pushes documentais durante um release para nao gerar builds extras.
+3. CI roda na main (`.circleci/config.yml`) e valida TypeScript, cobertura, lint, fingerprints iOS e Android e E2E.
+4. `queue_ios` roda depois de `quality` e `expo_access` no mesmo workflow, enfileira a build do SHA testado no EAS com incremento remoto e agenda envio ao TestFlight. Usa `--no-wait`: CI verde significa build aceita pelo EAS, nao concluida. Conferir o resultado no painel do Expo.
+5. Disparo manual: rodar o pipeline `ci` na main com `release_platform` igual a `ios` (ou `android`; o padrao `all` enfileira os dois). Evitar novos pushes documentais durante um release para nao gerar builds extras.
 
 ## Versao e numero de build
 
 - `CFBundleShortVersionString` (iOS) e `versionName` (Android) vem de `expo.version` em `app.json`. `ios/` e `android/` sao gerados (CNG) e ignorados pelo git; nao editar `MARKETING_VERSION` neles.
 - `CFBundleVersion`/`versionCode` sao remotos (`appVersionSource: remote` + `autoIncrement` no perfil `production`): o EAS incrementa a cada build. Nao definir `ios.buildNumber` nem `android.versionCode` em `app.json`.
-- Cada push na `main` gera uma build com a versao atual. Depois que uma versao e aprovada na App Store, o trem dela fecha: o proximo upload com a mesma versao e rejeitado (`ITMS-90186` / `ITMS-90062`), embora o workflow e o EAS Submit terminem com sucesso.
+- Cada push na `main` gera uma build com a versao atual. Depois que uma versao e aprovada na App Store, o trem dela fecha: o proximo upload com a mesma versao e rejeitado (`ITMS-90186` / `ITMS-90062`), embora o CI e o EAS Submit terminem com sucesso.
 - Por isso, assim que uma versao for aprovada (ou enviada para revisao), abrir um PR subindo `expo.version` em `app.json` (e `version` em `package.json`/`package-lock.json`) antes do proximo merge. Patch para correcoes, minor para funcionalidades.
 - 1.0.0 aprovada; build 1.0.0 (32) rejeitada pelo trem fechado. Proxima versao: 1.0.1.
 

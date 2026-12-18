@@ -1,0 +1,156 @@
+version: 2.1
+
+# Every branch: quality + expo_access.
+# main: the same, then one EAS production build per store, with auto-submit.
+#
+# The queue jobs do not wait for EAS. Green means the build and its submission
+# were accepted by EAS, not that they finished: check expo.dev for the result.
+#
+# Contexts (CircleCI > Organization Settings > Contexts):
+#   gochamps-app   EXPO_TOKEN
+
+parameters:
+  # Manual runs on main only: which store builds to queue.
+  release_platform:
+    type: enum
+    enum: [all, android, ios]
+    default: all
+
+executors:
+  node:
+    docker:
+      - image: cimg/node:22.21
+  node-browsers:
+    docker:
+      - image: cimg/node:22.21-browsers
+    # 4 vCPUs, same as the GitHub runner this replaces.
+    resource_class: large
+
+commands:
+  install_deps:
+    steps:
+      - restore_cache:
+          keys:
+            - npm-v1-{{ arch }}-{{ checksum "package-lock.json" }}
+            - npm-v1-{{ arch }}-
+      - run:
+          name: Install dependencies
+          command: npm ci
+      - save_cache:
+          key: npm-v1-{{ arch }}-{{ checksum "package-lock.json" }}
+          paths:
+            - ~/.npm
+
+  check_expo_access:
+    steps:
+      - run:
+          name: Verify access to the configured EAS project
+          command: |
+            if [ -z "$EXPO_TOKEN" ]; then
+              echo 'Set EXPO_TOKEN in the gochamps-app context.'
+              exit 1
+            fi
+            npx --yes eas-cli@27.1.0 project:info
+
+jobs:
+  quality:
+    executor: node-browsers
+    steps:
+      - checkout
+      - install_deps
+      - run:
+          name: Type check
+          command: npm run typecheck
+      - run:
+          name: Unit tests with coverage
+          # Jest sees the host's cores, not the container's, so cap the workers.
+          command: npm run test:coverage -- --maxWorkers=3
+      - run:
+          name: Lint
+          command: npm run lint
+      - run:
+          name: iOS fingerprint
+          command: npm run check:fingerprint
+      - run:
+          name: Android fingerprint
+          command: npm run check:fingerprint:android
+      - restore_cache:
+          keys:
+            - playwright-v1-{{ arch }}-{{ checksum "package-lock.json" }}
+      - run:
+          name: Install Playwright browsers
+          command: npx playwright install --with-deps chromium webkit
+      - save_cache:
+          key: playwright-v1-{{ arch }}-{{ checksum "package-lock.json" }}
+          paths:
+            - ~/.cache/ms-playwright
+      - run:
+          name: E2E tests
+          command: npm run test:e2e
+          environment:
+            EXPO_PUBLIC_AMPLITUDE_API_KEY: gc12-web-e2e-test-only
+      - store_artifacts:
+          path: coverage
+      - store_artifacts:
+          path: playwright-report
+      - store_artifacts:
+          path: test-results
+
+  expo_access:
+    executor: node
+    steps:
+      - checkout
+      - install_deps
+      - check_expo_access
+
+  queue_build:
+    description: Queues a signed production build on EAS, which submits it to the store when it finishes.
+    parameters:
+      platform:
+        type: enum
+        enum: [android, ios]
+    executor: node
+    steps:
+      - when:
+          condition:
+            not:
+              or:
+                - equal: [all, << pipeline.parameters.release_platform >>]
+                - equal: [<< parameters.platform >>, << pipeline.parameters.release_platform >>]
+          steps:
+            - run:
+                name: Platform not requested in this run
+                command: circleci-agent step halt
+      # EAS clones this checkout to upload it, so fetch every object.
+      - checkout:
+          method: full
+      - install_deps
+      - check_expo_access
+      - run:
+          name: Queue the << parameters.platform >> build and its store submission
+          command: >-
+            npx --yes eas-cli@27.1.0 build
+            --platform << parameters.platform >>
+            --profile production
+            --auto-submit
+            --non-interactive
+            --no-wait
+
+workflows:
+  ci:
+    jobs:
+      - quality
+      - expo_access:
+          context: [gochamps-app]
+      - queue_build:
+          name: queue_<< matrix.platform >>
+          matrix:
+            parameters:
+              platform: [android, ios]
+          context: [gochamps-app]
+          requires: [quality, expo_access]
+          # Keeps two merges in a row from queueing their builds out of order.
+          serial-group: << pipeline.project.slug >>/queue-<< matrix.platform >>
+          filters:
+            branches:
+              only: main
